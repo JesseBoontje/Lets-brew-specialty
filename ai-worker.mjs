@@ -89,9 +89,10 @@ async function ai(request,env){
  const day=aiDag(),n=await telErbij(env,user.id);
  if(n==null)return json({error:`Daily limit reached (${AI_LIMIET}). Resets at midnight.`,code:'limit'},429,{'X-AI-Left':'0'});
  const left=String(Math.max(0,AI_LIMIET-n));
+ // Workers ondersteunt manual, en een 3xx blijft hieronder een fout.
  let res;
  try{
-  res=await fetch(ANTHROPIC,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','x-api-key':sleutel,'anthropic-version':'2023-06-01'},body:JSON.stringify(lijf)});
+  res=await fetch(ANTHROPIC,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json','x-api-key':sleutel,'anthropic-version':'2023-06-01'},body:JSON.stringify(lijf)});
  }catch{
   console.warn({event:'anthropic_request_failed'});
   await telTerug(env,user.id,day);

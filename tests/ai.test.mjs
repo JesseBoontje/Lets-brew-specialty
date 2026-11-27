@@ -159,7 +159,7 @@ test('ai: model en max_tokens geforceerd, alleen bekende velden, sleutel nooit i
   assert.equal(nep.calls.length,1);
   const c=nep.calls[0];
   assert.equal(c.url,'https://api.anthropic.com/v1/messages');
-  assert.equal(c.init.headers['x-api-key'],SLEUTEL);assert.equal(c.init.redirect,'error');
+  assert.equal(c.init.headers['x-api-key'],SLEUTEL);assert.equal(c.init.redirect,'manual');
   assert.deepEqual(Object.keys(c.body).sort(),['max_tokens','messages','model','system']);
   assert.equal(c.body.model,AI_MODEL_STANDAARD);assert.equal(c.body.max_tokens,4000);
   assert.deepEqual(c.body.messages[0].content[0],{type:'text',text:'hoi'},'onbekende velden binnen een blok ook weg');
@@ -171,7 +171,7 @@ test('ai: model en max_tokens geforceerd, alleen bekende velden, sleutel nooit i
    assert.equal(f.status,502);assert.ok(!f.tekst.includes(SLEUTEL));assert.ok(!f.tekst.includes('upstream says'));assert.equal(f.left,'49');
    assert.equal(f.data.providerStatus,401,'alleen het nummer van de aanbieder gaat mee');
   }finally{nep2.herstel();}
-  for(const [st,verwacht] of [[403,502],[404,502],[429,503],[529,503]]){
+  for(const [st,verwacht] of [[302,502],[403,502],[404,502],[429,503],[529,503]]){
    const nep3=nepAnthropic({status:st});
    try{
     const f=await vraag(env,jesse,'POST','/api/ai',VRAAG);

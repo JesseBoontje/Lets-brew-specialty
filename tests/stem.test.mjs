@@ -38,7 +38,7 @@ test('stem: zeg stuurt het standaardmodel met de eigen sleutel en geeft alleen g
  assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'audio/mpeg');assert.equal(r.headers.get('cache-control'),'no-store');
  assert.equal(r.headers.get('access-control-allow-origin'),null);
  assert.equal(gevangen.url,'https://api.elevenlabs.io/v1/text-to-speech/'+VOICE+'?output_format=mp3_44100_128');
- assert.equal(gevangen.opt.headers['xi-api-key'],KEY);assert.equal(gevangen.opt.redirect,'error');
+ assert.equal(gevangen.opt.headers['xi-api-key'],KEY);assert.equal(gevangen.opt.redirect,'manual');
  assert.deepEqual(JSON.parse(gevangen.opt.body),{text:'Nu: naar 45 gram.',model_id:'eleven_multilingual_v2'});
  assert.equal(EL_MODEL_STANDAARD,'eleven_multilingual_v2');
  // env.ELEVENLABS_MODEL kiest een ander model; iets vreemds valt terug op de standaard

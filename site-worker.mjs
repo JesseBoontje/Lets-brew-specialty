@@ -62,6 +62,7 @@ export async function stemRoute(request,env={}){
  const standaard=user&&typeof env.ELEVENLABS_VOICE_ID==='string'&&STEM_ID.test(env.ELEVENLABS_VOICE_ID.trim())?env.ELEVENLABS_VOICE_ID.trim():'';
  // alleen het nummer van ElevenLabs meegeven (providerStatus), nooit hun tekst of de sleutel
  const ps=status=>({providerStatus:Number.isInteger(status)&&status>=100&&status<600?status:0});
+ // Volg upstream redirects nooit met een sleutel. Ook 3xx valt onder !r.ok.
  const fout=status=>status===401||status===403?(user?json({error:'The Lets Brew voice is not available right now. The app uses the phone voice.',...ps(status)},502):json({error:'ElevenLabs does not accept this key. Check your own key.',...ps(status)},401)):status===429?json({error:'ElevenLabs is slowing down: too many requests or no credit left.',...ps(status)},429):json({error:'ElevenLabs gave an error. The app uses the phone voice.',...ps(status)},502);
  try{
   if(soort==='voices'){
@@ -72,7 +73,7 @@ export async function stemRoute(request,env={}){
    adres.searchParams.set('include_total_count','false');
    const signal=AbortSignal.timeout(12000);
    for(let pagina=0;pagina<2;pagina++){
-    const r=await fetch(adres.toString(),{method:'GET',redirect:'error',headers:{'xi-api-key':key,Accept:'application/json'},signal});
+    const r=await fetch(adres.toString(),{method:'GET',redirect:'manual',headers:{'xi-api-key':key,Accept:'application/json'},signal});
     if(!r.ok){
      if(user)console.warn({event:'elevenlabs_voice_list_failed',providerStatus:r.status});
      await r.body?.cancel().catch(()=>{});
@@ -105,7 +106,7 @@ export async function stemRoute(request,env={}){
   }
   const left=user?{'X-Stem-Left':String(Math.max(0,STEM_LIMIET-n))}:{};
   let r;
-  try{r=await fetch(EL_API+'/v1/text-to-speech/'+voice+'?output_format=mp3_44100_128',{method:'POST',redirect:'error',headers:{'xi-api-key':key,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:elModel(env)}),signal:AbortSignal.timeout(20000)});}
+  try{r=await fetch(EL_API+'/v1/text-to-speech/'+voice+'?output_format=mp3_44100_128',{method:'POST',redirect:'manual',headers:{'xi-api-key':key,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:elModel(env)}),signal:AbortSignal.timeout(20000)});}
   catch(e){if(user)await stemTerug(env,user.id,day);throw e;}
   const terug=async res=>{if(user)await stemTerug(env,user.id,day);try{await r.body?.cancel();}catch{}return res;};
   if(!r.ok){
