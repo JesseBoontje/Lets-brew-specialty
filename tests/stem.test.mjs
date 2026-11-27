@@ -58,11 +58,22 @@ test('stem: fouten van ElevenLabs lekken geen sleutel of details',async()=>{
  const weg=await met(async()=>{throw Error('netwerk '+KEY);},()=>stemRoute(zeg({text:'Nu.',voice_id:VOICE})));
  assert.equal(weg.status,502);assert.ok(!(await weg.text()).includes(KEY));
 });
-test('stem: voices geeft alleen id, naam en soort uit de eigen lijst',async()=>{
- let gevangen;
- const r=await met(async(url,opt)=>{gevangen={url,opt};return Response.json({voices:[{voice_id:VOICE,name:'Mijn stem',category:'cloned',samples:[{x:1}],settings:{}},{voice_id:'<script>',name:'x'}]});},()=>stemRoute(req('/api/stem/voices',{})));
- assert.equal(r.status,200);assert.equal(gevangen.url,'https://api.elevenlabs.io/v1/voices');assert.equal(gevangen.opt.headers['xi-api-key'],KEY);
- assert.deepEqual(await r.json(),{voices:[{voice_id:VOICE,name:'Mijn stem',category:'cloned'}]});
+test('stem: voices leest de volgende pagina en geeft alleen id, naam en soort terug',async()=>{
+ const calls=[];
+ const tweede='ZyXwVuTsRq9876543210';
+ const r=await met(async(url,opt)=>{
+  calls.push({url,opt});
+  if(calls.length===1)return Response.json({
+   voices:[{voice_id:VOICE,name:'Mijn stem',category:'cloned',samples:[{x:1}],settings:{}},{voice_id:'<script>',name:'x'}],
+   has_more:true,next_page_token:'volgende pagina'
+  });
+  return Response.json({voices:[{voice_id:tweede,name:'Tweede stem'}],has_more:false});
+ },()=>stemRoute(req('/api/stem/voices',{})));
+ assert.equal(r.status,200);
+ assert.equal(calls[0].url,'https://api.elevenlabs.io/v2/voices?page_size=100&include_total_count=false');
+ assert.equal(new URL(calls[1].url).searchParams.get('next_page_token'),'volgende pagina');
+ assert.ok(calls.every(call=>call.opt.headers['xi-api-key']===KEY));
+ assert.deepEqual(await r.json(),{voices:[{voice_id:VOICE,name:'Mijn stem',category:'cloned'},{voice_id:tweede,name:'Tweede stem',category:''}]});
 });
 test('stem: de Worker stuurt /api/stem/ naar de stemroute',async()=>{
  const r=await worker.fetch(zeg({text:'Nu.',voice_id:VOICE},{bron:'https://aanvaller.test'}),{ASSETS:{fetch:()=>new Response('asset')}});

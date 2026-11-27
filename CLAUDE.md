@@ -17,7 +17,7 @@ werk/overdracht.md.
     (11-account account en sync, 11-volgen profiel, volgen en feed, 11-beheer accounts-beheer en Lets Brew AI,
     11-instellingen indeling van Settings: grote kaart, functies per onderwerp)
   - 12 hulpfuncties en het starten van de app (moet als laatste)
-- `security.js`, `brew-model.js`, `brew-workspace.js`, `brew-voice.js` losse modules.
+- `security.js`, `brew-model.js`, `brew-workspace.js`, `brew-stem.js` losse modules.
   `brew-stem.js` stem voor de coaches (ElevenLabs met eigen sleutel, anders telefoonstem).
 - `site-worker.mjs` Cloudflare Worker (assets + spraak-API + /api/stem/ voor ElevenLabs; account in
   `account-worker.mjs`, volgen/feed/foto's in `social-worker.mjs`, beheer en /api/ai in `ai-worker.mjs`),

@@ -93,15 +93,10 @@ test('coffee coach: the ask button follows the provider, drawn icons, English st
  // geen emoji op de knoppen, wel getekende iconen zonder cirkels of rechthoeken
  const teksten=await page.locator('#page-assistant .ws-vraag-rij button').allTextContents();
  expect(teksten.join('')).not.toMatch(/[←-⯿\u{1f000}-\u{1faff}]/u);
- expect(await page.locator('#page-assistant .ws-vraag-rij button svg.acic').count()).toBe(3);
+ expect(await page.locator('#page-assistant .ws-vraag-rij button svg.acic').count()).toBe(1);
  expect(await page.locator('#page-assistant .ws-vraag-rij :is(circle,rect,ellipse)').count()).toBe(0);
- // nette rij: vragen over de hele breedte, praten en stoppen even groot naast elkaar
- const [a,b,c]=await Promise.all(['#ws-ai-send','#ws-voice-start','#ws-voice-stop'].map(s=>page.locator(s).boundingBox()));
- expect(Math.abs(b.y-c.y)).toBeLessThan(2);expect(Math.abs(b.height-c.height)).toBeLessThan(2);expect(Math.abs(b.width-c.width)).toBeLessThan(2);
- expect(a.width).toBeGreaterThan(b.width*1.8);
- // weggaan zonder gesprek zegt niets; een gestopt gesprek in het Engels
- await page.evaluate(()=>{go('home');go('assistant');});
- await expect(page.locator('#ws-voice-status')).toHaveText('');
+ await expect(page.locator('#page-assistant .ws-vraag-rij button')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'Talk live'})).toHaveCount(0);
  expect(await page.evaluate(()=>document.getElementById('page-assistant').innerText)).not.toMatch(/Gesprek|Microfoon|spraak/);
 });
 

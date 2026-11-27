@@ -1,27 +1,8 @@
-import {VOICE_TOOLS,VOICE_INSTRUCTIONS} from './voice-contract.mjs';
 import {accountRoute} from './account-worker.mjs';
 import {socialRoute} from './social-worker.mjs';
 import {aiRoute} from './ai-worker.mjs';
 import {gebruiker,aiDag} from './account-worker.mjs';
 const json=(value,status=200,extra={})=>new Response(JSON.stringify(value),{status,headers:{...extra,'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Strict-Transport-Security':'max-age=15552000'}});
-export async function realtimeSession(request,env={}){
- if(request.method!=='POST')return json({error:'Only POST is allowed.'},405);
- if(request.headers.get('Origin')!==new URL(request.url).origin)return json({error:'This request does not belong to the app.'},403);
- if(!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type')||''))return json({error:'JSON required.'},415);
- const key=request.headers.get('Authorization')||'';
- if(!/^Bearer sk-[A-Za-z0-9_-]{20,}$/.test(key))return json({error:'Paste your own OpenAI API key in Settings → AI.'},401);
- if(env.RATE_LIMITER){const limit=await env.RATE_LIMITER.limit({key:request.headers.get('CF-Connecting-IP')||'unknown'});if(!limit.success)return json({error:'Wait a moment before you start another conversation.'},429);}
- let config;try{const reader=request.body.getReader();let text='',size=0;const dec=new TextDecoder();while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>4096){await reader.cancel();return json({error:'Request too large.'},413);}text+=dec.decode(value,{stream:true});}config=JSON.parse(text);}catch{return json({error:'Invalid request.'},400);}
- const models=['gpt-realtime','gpt-realtime-2.1','gpt-realtime-mini','gpt-realtime-2.1-mini'];
- if(!models.includes(config?.model))return json({error:'Unknown voice model.'},400);
- try{
-  const response=await fetch('https://api.openai.com/v1/realtime/client_secrets',{method:'POST',redirect:'error',headers:{Authorization:key,'Content-Type':'application/json'},body:JSON.stringify({expires_after:{anchor:'created_at',seconds:60},session:{type:'realtime',model:config.model,instructions:VOICE_INSTRUCTIONS,tools:VOICE_TOOLS,max_output_tokens:1000,audio:{input:{turn_detection:{type:'server_vad'}},output:{voice:'marin'}}}}),signal:AbortSignal.timeout(20000)});
-  if(!response.ok)return json({error:'OpenAI could not start a voice session. Check your own API key, model access and credit.',providerStatus:response.status},response.status===429?429:502);
-  const data=await response.json();if(typeof data.value!=='string'||data.value.length>2000)return json({error:'OpenAI returned no usable voice session.'},502);
-  return json({value:data.value,expires_at:data.expires_at});
- }catch{return json({error:'The voice service is not reachable right now.'},502);}
-}
-
 /* ElevenLabs-stem. Model uit env.ELEVENLABS_MODEL, anders EL_MODEL_STANDAARD. Twee manieren:
    - eigen sleutel: de app stuurt hem mee (Authorization); de Worker bewaart en logt hem nooit.
    - Lets Brew voice: geen sleutel mee, wel ingelogd, niet op slot en ai_allowed=1. Dan de
@@ -85,11 +66,28 @@ export async function stemRoute(request,env={}){
  try{
   if(soort==='voices'){
    if(Object.keys(body).length)return json({error:'Invalid request.'},400);
-   const r=await fetch(EL_API+'/v1/voices',{method:'GET',redirect:'error',headers:{'xi-api-key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
-   if(!r.ok)return fout(r.status);
-   const data=await r.json();
-   const lijst=(Array.isArray(data?.voices)?data.voices:[]).filter(v=>typeof v?.voice_id==='string'&&STEM_ID.test(v.voice_id)).slice(0,200)
-    .map(v=>({voice_id:v.voice_id,name:String(v.name||v.voice_id).slice(0,60),category:String(v.category||'').slice(0,20)}));
+   const lijst=[];
+   const adres=new URL('/v2/voices',EL_API);
+   adres.searchParams.set('page_size','100');
+   adres.searchParams.set('include_total_count','false');
+   const signal=AbortSignal.timeout(12000);
+   for(let pagina=0;pagina<2;pagina++){
+    const r=await fetch(adres.toString(),{method:'GET',redirect:'error',headers:{'xi-api-key':key,Accept:'application/json'},signal});
+    if(!r.ok){
+     if(user)console.warn({event:'elevenlabs_voice_list_failed',providerStatus:r.status});
+     await r.body?.cancel().catch(()=>{});
+     return fout(r.status);
+    }
+    const data=await r.json();
+    if(!Array.isArray(data?.voices))return json({error:'ElevenLabs returned an invalid voice list.'},502);
+    for(const v of data.voices){
+     if(typeof v?.voice_id!=='string'||!STEM_ID.test(v.voice_id))continue;
+     lijst.push({voice_id:v.voice_id,name:String(v.name||v.voice_id).slice(0,60),category:String(v.category||'').slice(0,20)});
+     if(lijst.length===200)break;
+    }
+    if(lijst.length===200||!data.has_more||typeof data.next_page_token!=='string'||!data.next_page_token)break;
+    adres.searchParams.set('next_page_token',data.next_page_token);
+   }
    return json(user?{voices:lijst,server:true,standaard:standaard||null}:{voices:lijst});
   }
   const keys=Object.keys(body);
@@ -110,7 +108,10 @@ export async function stemRoute(request,env={}){
   try{r=await fetch(EL_API+'/v1/text-to-speech/'+voice+'?output_format=mp3_44100_128',{method:'POST',redirect:'error',headers:{'xi-api-key':key,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:elModel(env)}),signal:AbortSignal.timeout(20000)});}
   catch(e){if(user)await stemTerug(env,user.id,day);throw e;}
   const terug=async res=>{if(user)await stemTerug(env,user.id,day);try{await r.body?.cancel();}catch{}return res;};
-  if(!r.ok)return terug(fout(r.status));
+  if(!r.ok){
+   if(user)console.warn({event:'elevenlabs_speech_failed',providerStatus:r.status});
+   return terug(fout(r.status));
+  }
   if(!/^audio\//i.test(r.headers.get('Content-Type')||''))return terug(json({error:'ElevenLabs returned no audio.'},502));
   const len=+(r.headers.get('Content-Length')||0);if(len>2000000)return terug(json({error:'Audio too large.'},502));
   return new Response(r.body,{status:200,headers:{'Content-Type':'audio/mpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Strict-Transport-Security':'max-age=15552000',...left}});
@@ -166,7 +167,6 @@ export async function paginaRoute(request,env={}){
 }
 export default{async fetch(request,env){
  const path=new URL(request.url).pathname;
- if(path==='/api/realtime/session')return realtimeSession(request,env);
  if(path.startsWith('/api/stem/'))return stemRoute(request,env);
  if(path==='/api/pagina')return paginaRoute(request,env);
  if(path.startsWith('/api/auth/')||path==='/api/sync'||path==='/api/account')return accountRoute(request,env);

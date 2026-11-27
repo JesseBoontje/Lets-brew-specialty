@@ -190,7 +190,18 @@ async function apiFout(res){
   try{const e=await res.json();
     if(e&&typeof e.code==='string')res._code=e.code;
     // de eigen server geeft bij een fout van de aanbieder alleen diens nummer mee
-    if(e&&Number.isInteger(e.providerStatus)&&e.providerStatus>0)return 'Lets Brew AI: the AI service said '+e.providerStatus;
+    if(e&&Number.isInteger(e.providerStatus)&&e.providerStatus>0){
+      const status=e.providerStatus;
+      const uitleg={
+        400:'Anthropic rejected the request. The app owner can check the request and account credit.',
+        401:'Anthropic rejected the app’s API key. Contact the app owner.',
+        403:'The app’s Anthropic key lacks access. Contact the app owner.',
+        404:'The app’s Anthropic model is unavailable. Contact the app owner.',
+        429:'Anthropic is limiting requests. Try again later.',
+        529:'Anthropic is overloaded. Try again later.'
+      };
+      return (uitleg[status]||'Anthropic could not complete the request. Try again later.')+' (Anthropic '+status+')';
+    }
     m=(e&&e.error&&(e.error.message||e.error))||'';
     if(typeof m!=='string')m='';
   }catch(_){}

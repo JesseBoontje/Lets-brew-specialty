@@ -93,6 +93,7 @@ async function ai(request,env){
  try{
   res=await fetch(ANTHROPIC,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','x-api-key':sleutel,'anthropic-version':'2023-06-01'},body:JSON.stringify(lijf)});
  }catch{
+  console.warn({event:'anthropic_request_failed'});
   await telTerug(env,user.id,day);
   return json({error:'The AI service is not reachable right now.',code:'unreachable'},502,{'X-AI-Left':String(AI_LIMIET-n+1)});
  }
@@ -102,6 +103,7 @@ async function ai(request,env){
   // geen tekst van de aanbieder doorgeven: alleen een eigen zin en het nummer (providerStatus)
   const druk=res.status===429||res.status===529;
   const providerStatus=Number.isInteger(res.status)&&res.status>=100&&res.status<600?res.status:0;
+  console.warn({event:'anthropic_http_error',providerStatus});
   return json({error:druk?'Lets Brew AI is busy. Try again in a minute.':'Lets Brew AI could not answer this time.',providerStatus},druk?503:502,{'X-AI-Left':String(AI_LIMIET-n+1)});
  }
  const kop={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-AI-Left':left};

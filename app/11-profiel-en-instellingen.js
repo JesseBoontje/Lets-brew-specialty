@@ -525,6 +525,9 @@ async function stemLaad(){
     lijst.forEach(v=>{const o=document.createElement('option');o.value=v.voice_id;o.textContent=v.name+(v.category?' · '+v.category:'');o.dataset.naam=v.name;sel.appendChild(o);});
     renderStem();
     if(lijst.length)toast('✓ '+lijst.length+' voices — pick one');
+    else if(!lb||!BrewStem.stand().standaard)el.textContent=lb
+      ?'ElevenLabs returned no voices for Lets Brew. Ask the app owner to check its ElevenLabs workspace.'
+      :'ElevenLabs returned no voices. Check the workspace linked to your key.';
   }catch(e){el.textContent=(e&&e.message)||'could not load your voices';}
 }
 function stemKies(){
@@ -811,7 +814,7 @@ function renderAiBudget(){
   h+='<div class="set-d" style="margin-top:8px">Resets on the 1st. Counted on this device only, '+
      'from the token counts '+esc(naamA)+' sends back with each answer, priced at the rate above — '+
      'your real credit at '+esc(naamA)+' can’t be read with an ordinary key. '+
-     'The live voice coach and the ElevenLabs voice are billed separately and are not in this count.</div>';
+     'ElevenLabs voice use is billed separately.</div>';
   el.innerHTML=h;
 }
 

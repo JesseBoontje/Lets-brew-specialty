@@ -36,28 +36,11 @@ onveilige opslagvorm wordt niet overschreven; opslaan blokkeert en export voor
 herstel blijft beschikbaar. Data die een oudere appversie al verwijderde, kan
 alleen vanuit een passende oude back-up worden teruggehaald.
 
-## Live spraak met eigen OpenAI-sleutel
+## Coachstem
 
-De koffiecoach heeft een WebRTC-gesprek met OpenAI Realtime. De gebruiker start
-expliciet en bevestigt het gebruik van microfoon, gekozen context en eigen
-API-tegoed. De eigen sleutel gaat uitsluitend via dezelfde app-host naar OpenAI
-om een tijdelijke sessiesleutel van 60 seconden te krijgen; er is geen centrale
-OpenAI-sleutel en er wordt geen gebruiker voor een ander afgerekend.
-
-`site-worker.mjs` levert `POST /api/realtime/session`. De route accepteert alleen
-same-origin JSON met de eigen bearer-key, controleert model en grootte, volgt
-geen redirects en geeft geen ruwe upstream-fouten of sleutels terug. Het antwoord
-is `no-store`. De limiter-binding in `wrangler.jsonc` begrenst sessiestarts per IP
-per Cloudflare-locatie. Dit is misbruikbeperking, geen gebruikersauthenticatie.
-
-De browser gebruikt alleen de tijdelijke sleutel voor de SDP-handshake en de
-live audioverbinding. De microfoon stopt bij Stop, fouten, verlaten van de coach,
-achtergrondgebruik en uiterlijk na tien minuten. De stem kan alleen de lokale
-context lezen en een receptvoorstel tonen: er is geen database-schrijf-tool.
-
-De standaard is `gpt-realtime`; toegang hangt af van de eigen OpenAI-account.
-Spraak is getest met nagebootste netwerk- en microfooninterfaces. Er zijn geen
-echte API-aanroepen betaald en geen echte audiokwaliteits- of iPhone-test gedaan.
+De timers kunnen aanwijzingen voorlezen met ElevenLabs of de telefoonstem.
+Voor Lets Brew voice kiest de gebruiker een stem onder Settings → coach voice,
+tenzij de Worker al een standaardstem heeft.
 
 ## Supabase
 
@@ -97,15 +80,11 @@ De app is op 24 oktober 2026 gepubliceerd op de bestaande origin
 De account-id staat expliciet in de Wrangler-configuratie. De productie-trigger
 bouwt met `npm run build` en publiceert alleen `main` met `npx wrangler deploy`.
 Andere branches gebruiken `npx wrangler versions upload`: zij vervangen de
-liveversie niet. Alleen statische bestanden uploaden installeert de spraakroute
-niet. Er hoeft geen server-side API-sleutel te worden gezet.
+liveversie niet. Voor Lets Brew AI en Lets Brew voice gebruikt de Worker
+de secrets `ANTHROPIC_API_KEY` en `ELEVENLABS_API_KEY`.
 
 De liveversie doorstond 28 mobiele Chromium/WebKit-controles, plus afzonderlijke
 controles op de API-grens, publieke bestanden en offline herstart. Zie het
 [uitrolverslag](docs/uitrol-2026-10-24.md). De aparte push-service heeft wel de
 beveiligde code en een limiter, maar nog geen opslagbinding, VAPID-configuratie
 of actieve cron; dagelijkse achtergrondmeldingen zijn daarom nog niet actief.
-
-Referenties: [OpenAI WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc),
-[client secrets](https://developers.openai.com/api/reference/resources/realtime/subresources/client_secrets/methods/create),
-[Cloudflare rate limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).

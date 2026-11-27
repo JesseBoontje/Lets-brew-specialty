@@ -149,7 +149,11 @@ globalThis.BrewStem=(()=>{
   if(r.status===404&&!b?.error)throw Error('The voice route is not on this host yet.');
   if(!r.ok){
    const ps=b&&Number.isInteger(b.providerStatus)&&b.providerStatus>0?b.providerStatus:0;
-   if(ps)throw Error((bron()==='letsbrew'?'Lets Brew voice: the voice service said ':'ElevenLabs said ')+ps+'.');
+   if(ps){
+    if(ps===401||ps===403)throw Error(
+     (bron()==='letsbrew'?'Ask the app owner to check the ElevenLabs key and its Voices Read permission.':'Check your ElevenLabs key and its Voices Read permission.')+' (ElevenLabs '+ps+')');
+    throw Error('ElevenLabs could not load voices (ElevenLabs '+ps+').');
+   }
    throw Error((b&&typeof b.error==='string'&&b.error.slice(0,160))||'Could not load your voices.');
   }
   if(bron()==='letsbrew'){lbUit='';standaard=typeof b?.standaard==='string'&&/^[A-Za-z0-9]{10,40}$/.test(b.standaard)?b.standaard:'';}else afgewezen=false;
