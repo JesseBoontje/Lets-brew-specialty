@@ -100,12 +100,23 @@ async function ai(request,env){
  }
  if(!res.ok){
   await telTerug(env,user.id,day);
+  const kop={'X-AI-Left':String(AI_LIMIET-n+1)};
+  if(res.status===400){
+   const reactie=await leesBody(res,8192).catch(()=>null);
+   const fout=reactie?.error;
+   if(fout?.type==='invalid_request_error'&&typeof fout.message==='string'&&/^Your credit balance is too low to access the Anthropic API\b/i.test(fout.message)){
+    const id=res.headers.get('request-id')||reactie?.request_id;
+    const requestId=typeof id==='string'&&/^req_[A-Za-z0-9_-]{1,100}$/.test(id)?id:undefined;
+    console.warn({event:'anthropic_credit_unavailable',providerStatus:400,requestId});
+    return json({error:'Anthropic reports insufficient API credit for the key used by Lets Brew. Check Plans & Billing in the organization that issued this key.',code:'provider_credit'},503,kop);
+   }
+  }
   try{await res.body?.cancel();}catch{}
-  // geen tekst van de aanbieder doorgeven: alleen een eigen zin en het nummer (providerStatus)
+  // geef een eigen uitleg, zonder ruwe tekst van de aanbieder
   const druk=res.status===429||res.status===529;
   const providerStatus=Number.isInteger(res.status)&&res.status>=100&&res.status<600?res.status:0;
   console.warn({event:'anthropic_http_error',providerStatus});
-  return json({error:druk?'Lets Brew AI is busy. Try again in a minute.':'Lets Brew AI could not answer this time.',providerStatus},druk?503:502,{'X-AI-Left':String(AI_LIMIET-n+1)});
+  return json({error:druk?'Lets Brew AI is busy. Try again in a minute.':'Lets Brew AI could not answer this time.',providerStatus},druk?503:502,kop);
  }
  const kop={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-AI-Left':left};
  if(lijf.stream&&res.body)return new Response(res.body,{status:200,headers:{...kop,'Content-Type':'text/event-stream; charset=utf-8'}});
