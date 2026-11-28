@@ -19,10 +19,12 @@ function openDetail(id){
   const fam=methodFamily(b.method);
   const ratioTxt=b.ratio?('1:'+(+b.ratio).toFixed(1)):'—';
   const bean=b.beanId?beanById(b.beanId):null;
-  const advice=(bean&&bean.dialIn&&bean.dialIn.method===b.method&&bean.dialIn.grind)?bean.dialIn:null;
+  const advice=bean?.dialIn?.method===b.method&&b.grinder&&bean.dialIn.grinder===b.grinder?bean.dialIn:null;
   const prepHtml=prepSummaryHTML(b);
-  // maling: eigen invoer, anders (bij filter) de door AI+gear berekende maalstand
-  const malingVal=b.grind?esc(b.grind):(advice?esc(advice.grind)+' <small style="color:var(--ink-soft);font-size:15px">✦</small>':'—');
+  const usedGrind=b.grindMeasured!==false?b.grind:'';
+  const plannedGrind=b.grindTarget||b.target?.grind||'';
+  const malingVal=usedGrind?esc(usedGrind):'—';
+  const grindPlan=plannedGrind&&plannedGrind!==usedGrind?'<div class="stat"><div class="k">planned grind</div><div class="v hand">'+esc(plannedGrind)+'</div></div>':'';
   const beanName=(b.beans&&b.beans.trim())?b.beans.trim():(bean?bean.name:'');
   const scoreTxt=(+b.score).toFixed(1);
   // ondertitel: bij eigen titel de methode + boon, anders (methode staat al als titel) alleen de boon
@@ -38,7 +40,7 @@ function openDetail(id){
         <div class="stat"><div class="k">time</div><div class="v hand">${esc(b.time||'—')}</div></div>
         ${b.draw?'<div class="stat"><div class="k">drawdown</div><div class="v hand">'+esc(b.draw)+'</div></div>':''}
         ${b.bed?'<div class="stat"><div class="k">bed</div><div class="v hand">'+esc(bedName(b.bed))+'</div></div>':''}
-        <div class="stat"><div class="k">grind</div><div class="v hand">${malingVal}</div></div>
+        <div class="stat"><div class="k">grind used</div><div class="v hand">${malingVal}</div></div>${grindPlan}
         <div class="stat"><div class="k">temp</div><div class="v hand">${b.temp?esc(b.temp)+'°C':'—'}</div></div>
       </div>` : `
       <div class="stat-ratio">ratio ${ratioTxt} · score ${scoreTxt}/10</div>
@@ -46,7 +48,7 @@ function openDetail(id){
         <div class="stat"><div class="k">dose in</div><div class="v hand">${b.dose?esc(b.dose)+' g':'—'}</div></div>
         <div class="stat"><div class="k">yield out</div><div class="v hand">${b.yield?esc(b.yield)+' g':'—'}</div></div>
         <div class="stat"><div class="k">shot time</div><div class="v hand">${esc(b.time||'—')}</div></div>
-        <div class="stat"><div class="k">grind</div><div class="v hand">${malingVal}</div></div>
+        <div class="stat"><div class="k">grind used</div><div class="v hand">${malingVal}</div></div>${grindPlan}
         <div class="stat"><div class="k">temp</div><div class="v hand">${b.temp?esc(b.temp)+'°C':'—'}</div></div>
       </div>`;
   document.getElementById('detail-body').innerHTML=`

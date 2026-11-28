@@ -166,7 +166,7 @@ async function aiPrepareMessages(messages,source,options={}){
   const workspace=typeof BrewWorkspace==='undefined'?null:BrewWorkspace;
   const scope=options.scope||workspace?.aiScope(options.query);
   const local=workspace?workspace.withContext(messages,scope):messages;
-  const topic=aiPublicTopic(messages,source,scope,options.query);
+  const topic=options.localOnly?'':aiPublicTopic(messages,source,scope,options.query);
   const provider=topic&&aiBrewWebProvider();
   if(!provider)return local;
   const key=provider.id+'|'+topic;

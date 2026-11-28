@@ -206,8 +206,9 @@
         <div class="fx-note" id="f-molen-note"></div>
       </details>
 
-      <div class="field" id="fb-grind"><label>grind (setting)</label><input id="f-grind" placeholder="e.g. 1.3 or medium-fine">
-        <div class="fx-note" id="f-grind-note" style="display:none"></div></div>
+      <div class="field" id="fb-grind"><label for="f-grind">planned grind</label><input id="f-grind" placeholder="e.g. 1.3 or medium-fine" oninput="cardSummaries()">
+        <div class="fx-note" id="f-grind-note" style="display:none"></div>
+        <div id="f-grind-reference" class="fx-note"></div></div>
 
       <div class="field" id="prep-field" style="display:none"><label>Puck prep &amp; machine settings</label>
         <div id="prep-list"></div>
@@ -227,6 +228,12 @@
         <summary class="pc-head"><span class="pc-n hand">how was it</span><span class="pc-arr">&rsaquo;</span></summary>
         <div class="pc-body">
           <div data-brew-feedback="compact"></div>
+      <div class="field" id="fb-grind-used">
+        <label for="f-grind-used">grind used</label>
+        <input id="f-grind-used" placeholder="The setting you actually used" oninput="cardSummaries()">
+        <button type="button" class="lp" id="f-grind-confirm" hidden onclick="recordPlannedFilterGrind()">Use planned setting</button>
+      </div>
+
       <div class="field" id="fb-score"><label>score</label>
         <div class="score-row"><input id="f-score" type="range" min="0" max="10" step="0.1" value="8" oninput="document.getElementById('score-big').textContent=(+this.value).toFixed(1)">
         <span class="score-big hand" id="score-big">8.0</span></div></div>

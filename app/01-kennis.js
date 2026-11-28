@@ -134,18 +134,29 @@ function dialCijfers(d){
 /* Het startpunt. Eerst kijken of je zoiets al eens gezet hebt op deze methode;
    dat is jouw molen op jouw machine en verslaat elke vuistregel. Anders reken
    we het verschil met je laatste zak om in stappen.                          */
+function brewGrindEvidence(mid,beanId,grinder,setup={},exclude=null){
+  if(!grinder||!beanId)return [];
+  return state.brews.filter(b=>b.id!==exclude&&b.method===mid&&b.beanId===beanId&&b.grinder===grinder&&b.grind&&b.grindMeasured!==false&&
+    (!(setup.dose>0)||(b.dose>0&&Math.abs(b.dose-setup.dose)<=Math.max(0.5,setup.dose*0.05)))&&
+    (!(setup.output>0)||(b.yield>0&&Math.abs(b.yield-setup.output)<=Math.max(2,setup.output*0.05)))&&
+    (!setup.orientation||b.recipeSnapshot?.houding===setup.orientation))
+    .sort((a,b)=>b.ts-a.ts);
+}
+function comparableGrindReference(brews){
+  return brews.find(b=>b.cup==='goed'||(b.score>=8.5&&!b.cup))||brews[0]||null;
+}
 function grindStart(bean,methodId){
   if(!bean||!methodId)return null;
   const grinder=knownBrewGrinder(methodId);
-  const eerder=state.brews.filter(x=>grinder&&x.grinder===grinder&&x.method===methodId&&x.grind&&x.beanId)
+  const eerder=state.brews.filter(x=>grinder&&x.grinder===grinder&&x.method===methodId&&x.grind&&x.grindMeasured!==false&&x.beanId)
     .sort((a,b)=>b.ts-a.ts);
   const bonenVan=id=>state.beans.find(y=>y.id===id);
   const zelfde=eerder.find(x=>{
     const o=bonenVan(x.beanId);if(!o||o.id===bean.id)return false;
-    return (o.process||'').toLowerCase().slice(0,4)===(bean.process||'').toLowerCase().slice(0,4)
-      && (o.roast||'')===(bean.roast||'') && (o.roast||bean.roast);
+    return !!bean.roast&&o.roast===bean.roast&&!!bean.process&&o.process?.toLowerCase()===bean.process.toLowerCase()&&
+      (!bean.variety||!o.variety||o.variety.toLowerCase()===bean.variety.toLowerCase())&&isDecaf(o)===isDecaf(bean);
   });
-  const eigen=eerder.find(x=>x.beanId===bean.id);
+  const eigen=comparableGrindReference(eerder.filter(x=>x.beanId===bean.id));
   const laatste=eerder[0];
   const d=beanDensity(bean);
   // een dial die je zelf hebt afgetekend gaat voor alles
@@ -262,6 +273,7 @@ function beanPromptBlock(bean){
   if(bean.fam)stukken.push('op de zak staat: '+(bean.fam==='both'?'omni (espresso \u00e9n filter)':bean.fam+'branding'));
   if(bean.roast)stukken.push('branding '+bean.roast);
   if(bean.process)stukken.push('proces '+bean.process);
+  if(bean.variety)stukken.push('variëteit '+bean.variety);
   if(altitudeOf(bean))stukken.push(altitudeOf(bean)+' m');
   const advice=matchingDialAdvice(bean,formMethod);
   if(advice?.grind)stukken.push('eerdere AI-suggestie op deze molen: '+advice.grind);

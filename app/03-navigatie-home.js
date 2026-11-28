@@ -77,6 +77,7 @@ function brewZin(b,m){
   const delen=[(b.title&&b.title.trim()?naam+' with ':'')+(boon||naam)];
   if(b.dose)delen.push(b.dose+' g'+(b.yield?' to '+b.yield+' g':''));
   if(b.time)delen.push(b.time);
+  if(b.grind&&b.grindMeasured!==false)delen.push('grind '+b.grind+(b.grinder?' on '+b.grinder:''));
   if(b.temp)delen.push(b.temp+' °C');
   return delen.join(', ');
 }

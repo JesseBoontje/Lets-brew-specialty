@@ -51,14 +51,14 @@ let fase='klaar', pauzeVan='loopt';
 let t=0, speed=1, stem=false, gezegd={}, eindT=null, eindOp=null, terug=false, vorigeCur=-1, cache={};
 try{stem=localStorage.getItem('scc_gc_stem')==='1';}catch(e){}
 
-function bouw(){
+function bouw(steps=pc.steps){
   const r=pourRecipe()||{};
   const dose=parseFloat(document.getElementById('f-dose').value)||r.dose||15;
   const temp=document.getElementById('f-temp').value||r.temp||'';
   const maling=(document.getElementById('f-grind').value||r.maling||'').trim();
-  const water=pc.steps.length?(pc.steps[pc.steps.length-1].water||0):0;
+  const water=steps.at(-1)?.water||0;
   const om=r.houding==='omgekeerd';
-  S=pc.steps.map(x=>({t:+x.t||0,k:x.k||'giet',d:x.d||'',g:Number(x.g)||0,actie:apActie(x)}));
+  S=steps.map(x=>({t:+x.t||0,k:x.k||'giet',d:x.d||'',g:Number(x.g)||0,actie:apActie(x)}));
   const pi=S.findIndex(s=>s.k==='pers');
   const ki=om?S.findIndex(s=>s.k==='keer'):-1;
   // water in de kamer (voor het drukken) en wat er in de kop komt (erna)
@@ -646,7 +646,7 @@ function sluit(){
   if(raf){cancelAnimationFrame(raf);raf=0;}
 }
 function poster(target){
-  if(!open){maak();bouw();teken(scene(-1));}
+  if(!open){maak();bouw(pc.steps.length?pc.steps:[{t:0,k:'wacht',water:0}]);teken(scene(-1));}
   copyCoachDrawing($('tek'),target);
 }
 return {openen,sluit,poster,isOpen:()=>open,snelheid:n=>{speed=n>1?n:1;},

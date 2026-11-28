@@ -278,7 +278,7 @@ async function saveDialInBrew(next,stay=false){
     dose,yield:yld,ratio:(dose&&yld)?+(yld/dose).toFixed(1):null,
     time:document.getElementById('di-time').value.trim(),
     temp:(formPrep.temp&&formPrep.temp.val)?(parseFloat(formPrep.temp.val)||null):null,
-    grinder:knownBrewGrinder(formMethod),score:0,notes:brewPlanValue('di-taste'),brewGoal:currentBrewGoal(),grind:usedGrind||t.grind||'',
+    grinder:knownBrewGrinder(formMethod),score:0,notes:brewPlanValue('di-taste'),brewGoal:currentBrewGoal(),grind:usedGrind||t.grind||'',grindMeasured:!!usedGrind,grindTarget:t.grind||'',
     beanId:formBean,beans:(beanById(formBean)?.name)||'',
     tags:[],custom:[],guide:(rec.guide||''),target:pendingTarget||null,
     prep:Object.keys(prep).length?prep:null,shot:diShot||null,ts:Date.now()};
@@ -293,7 +293,7 @@ async function saveDialInBrew(next,stay=false){
   // methode. Een andere drank met dezelfde boon begint daar dan vanaf.
   if(!next&&b.beanId&&(b.grind||b.time)){
     const bn=beanById(b.beanId);
-    if(bn){
+    if(bn&&usedGrind){
       if(!bn.dialed||typeof bn.dialed!=='object')bn.dialed={};
       bn.dialed[b.method]={grind:b.grind||'',grinder:b.grinder||null,dose:b.dose||null,yield:b.yield||null,
         time:b.time||'',drink:b.drink||'',ts:b.ts};
@@ -381,7 +381,7 @@ function saveBrew(stay=false){
     score:parseFloat(document.getElementById('f-score').value)||0,
     notes:document.getElementById('f-notes').value.trim(),
     brewGoal:currentBrewGoal(),
-    grind:document.getElementById('f-grind').value.trim(),
+    grind:brewPlanValue('f-grind-used'),grindMeasured:!!brewPlanValue('f-grind-used'),grindTarget:brewPlanValue('f-grind'),
     bloom:(function(){const g=document.getElementById('f-bloom-g').value.trim();const s=document.getElementById('f-bloom-s').value.trim();return (g||s)?{g,s}:null;})(),
     draw:document.getElementById('f-draw').value.trim(),
     bed:formBed||null,

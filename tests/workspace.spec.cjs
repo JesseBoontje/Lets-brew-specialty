@@ -275,3 +275,59 @@ test('coffee coach sends a public query separately and uses matching older recor
  expect(JSON.stringify(calls[0])).not.toMatch(/Chelchele|private tasting marker/);
  expect(JSON.stringify(calls[1])).toContain('my private tasting marker');
 });
+
+test('filter uses comparable recorded grind settings and saves actual grind separately from the plan',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  const bean=state.beans[0];
+  state.gear=[{id:'right',name:'Filter grinder',kind:'grinder',category:'filter'}];
+  state.methods.find(m=>m.id==='v60').gear=['right'];
+  const previous={beanId:bean.id,method:'v60',dose:15,yield:250,time:'2:40',ts:Date.now()};
+  state.brews.push({...previous,id:'grind-good',grind:'24',grinder:'Filter grinder',cup:'goed'},
+   {...previous,id:'wrong-grinder',grind:'8',grinder:'Other grinder',ts:previous.ts+1},
+   {...previous,id:'unverified-grind',grind:'99',grinder:'Filter grinder',grindMeasured:false,ts:previous.ts+2});
+  openForm('v60',bean.id);
+ });
+ await page.locator('#pcard-recipe .pc-head').tap();
+ await page.locator('#f-dose').fill('15');
+ await page.locator('#f-yield').fill('250');
+ await expect(page.locator('#f-grind-reference')).toContainText('24 · Filter grinder · 2:40');
+ await page.locator('#f-grind').fill('25');
+ await page.locator('#pcard-log .pc-head').tap();
+ await page.locator('#f-grind-used').fill('26');
+ await page.locator('#page-form [onclick="saveBrew()"]').tap();
+ await expect(page.locator('#all-list').getByText(/grind 26 on Filter grinder/)).toBeVisible();
+ await page.evaluate(()=>openDetail(state.brews.at(-1).id));
+ await expect(page.locator('#detail-body')).toContainText('grind used26');
+ await expect(page.locator('#detail-body')).toContainText('planned grind25');
+ expect(await page.evaluate(()=>state.brews.at(-1))).toMatchObject({grind:'26',grindTarget:'25',grindMeasured:true,grinder:'Filter grinder'});
+});
+
+test('the empty AeroPress keeps the modern drawing while the timer stays disabled',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>openForm('aeropress',state.beans[0].id));
+ await page.locator('#pcard-recipe .pc-head').tap();
+ await page.locator('#pc-clear-steps').tap();
+ await expect(page.locator('#pc-art #inline-ap-tek')).toBeVisible();
+ await expect(page.locator('#pc-time')).toHaveText('0:00');
+ await expect(page.locator('#pc-btn')).toBeDisabled();
+ await page.locator('#pc-add-step').tap();
+ await expect(page.locator('#pc-art #inline-ap-tek')).toBeVisible();
+ await expect(page.locator('#pc-btn')).toBeEnabled();
+});
+
+test('a new bean uses a comparable roast, process and variety as a starting reference',async({page})=>{
+ await open(page);
+ const result=await page.evaluate(()=>{
+  const bean={id:'new-filter-bean',name:'New washed coffee',roast:'light',process:'washed',variety:'Bourbon'};
+  state.beans.push(bean,{...bean,id:'old-washed'},{...bean,id:'other-variety',variety:'Geisha'},{...bean,id:'other-process',process:'natural'});
+  state.gear=[{id:'filter-mill',name:'Filter mill',kind:'grinder',category:'filter'}];
+  const brew={method:'v60',grinder:'Filter mill',dose:15,yield:250,ts:100};
+  state.brews.push({...brew,id:'match',beanId:'old-washed',grind:'22'},
+   {...brew,id:'wrong-variety',beanId:'other-variety',grind:'98',ts:200},
+   {...brew,id:'wrong-process',beanId:'other-process',grind:'7',ts:300});
+  openForm('v60',bean.id);
+  return grindStart(bean,'v60');
+ });
+ expect(result).toMatchObject({stand:'22',bron:'zelfde soort'});
+});

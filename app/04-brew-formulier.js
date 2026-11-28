@@ -57,7 +57,7 @@ function brewAgain(id){
   }
   openForm(src.method,src.beanId||null,false,src.recipeSnapshot||null);
   setVal('f-dose',src.dose);setVal('f-yield',src.yield);setVal('f-ratio',src.ratio);
-  setVal('f-grind',src.grind||'');setVal('f-temp',src.temp);
+  setVal('f-grind',src.grind||src.grindTarget||'');setVal('f-temp',src.temp);
   if(pc.mid===formMethod)pourEigenRatio('yield');
   formBean=src.beanId||null;renderFormBeans();
   formTags=Array.isArray(src.tags)?[...src.tags]:[];renderFormTags();
@@ -160,7 +160,7 @@ function openForm(methodId,beanId=null,replace=false,snapshot=null){
   pourStop(true);pc.mid=null;pc.ratio=null;
   editingId=null;formRecipeSnapshot=snapshot;const valid=methodId&&state.methods.find(m=>m.id===methodId&&m.on);formMethod=valid?methodId:(state.methods.filter(m=>m.on)[0]?.id||'espresso');
   document.getElementById('form-title').textContent='new brew';
-  ['f-title','f-dose','f-yield','f-ratio','f-time','f-temp','f-grind','f-notes','f-tagnew','f-bloom-g','f-bloom-s','f-draw','f-brewer'].forEach(i=>setVal(i,''));
+  ['f-title','f-dose','f-yield','f-ratio','f-time','f-temp','f-grind','f-grind-used','f-notes','f-tagnew','f-bloom-g','f-bloom-s','f-draw','f-brewer'].forEach(i=>setVal(i,''));
   formBed=null;formCup=null;formMolen=null;molenZelf=false;bloomZelf={g:false,s:false};formOud={};
   setVal('f-score',8);document.getElementById('score-big').textContent='8.0';
   formBean=beanId;document.getElementById('pcard-bean').open=!beanById(formBean);
@@ -171,7 +171,7 @@ function openForm(methodId,beanId=null,replace=false,snapshot=null){
       setVal('f-yield',last.yield||'');
       if(formMethod!=='senseo'){
         setVal('f-dose',last.dose||'');setVal('f-ratio',last.ratio||'');
-        setVal('f-temp',last.temp||'');setVal('f-grind',last.grind||'');
+        setVal('f-temp',last.temp||'');
         formMolen=last.grinder||null;
       }
       setVal('f-brewer',last.brewer||'');
@@ -189,7 +189,8 @@ function openEdit(b){
   setVal('f-title',b.title||'');
   setVal('f-dose',b.dose);setVal('f-yield',b.yield);setVal('f-ratio',b.ratio);
   setVal('f-time',b.time);setVal('f-temp',b.temp);setVal('f-notes',b.notes);
-  setVal('f-grind',b.grind||'');
+  setVal('f-grind',b.grindTarget||b.target?.grind||'');
+  setVal('f-grind-used',b.grindMeasured===false?'':b.grind||'');
   setVal('f-bloom-g',(b.bloom&&b.bloom.g)||'');setVal('f-bloom-s',(b.bloom&&b.bloom.s)||'');
   setVal('f-draw',b.draw||'');setVal('f-brewer',b.brewer||'');
   formMolen=b.grinder||null;molenZelf=!!b.grinder;bloomZelf={g:!!(b.bloom&&b.bloom.g),s:!!(b.bloom&&b.bloom.s)};
@@ -253,7 +254,7 @@ function applyFamilyToForm(){
   const fam=compact?'filter':methodFamily(formMethod);
   const paperFilter=fam==='filter'&&!compact;
   renderCompactBrew(compact);
-  for(const id of ['fb-dose','fb-ratio','fb-temp','fb-grind','f-molen-vraag','f-molens','f-molen-note']){
+  for(const id of ['fb-dose','fb-ratio','fb-temp','fb-grind','fb-grind-used','f-molen-vraag','f-molens','f-molen-note']){
     document.getElementById(id).hidden=automatic;
   }
   document.getElementById('f-dose-label').textContent=paperFilter?'coffee (g)':'dose (g)';
@@ -1036,7 +1037,7 @@ function pourOmgekeerd(){
 function renderBrewerArt(){
   const el=document.getElementById('pc-art');if(!el)return;
   let k=brewerArtKey(pc.mid);
-  const poster=pc.total==null&&pc.steps.length&&!pc.run;
+  const poster=!pc.run&&(pc.total==null||!pc.steps.length);
   if(poster&&(apPast(pc.mid)||gcPast(pc.mid))){
     const key='coach-'+pc.mid+(pourRecipe()?.houding==='omgekeerd'?'-inverted':'');
     if(el.dataset.k!==key){
@@ -1089,7 +1090,7 @@ const KAART_INHOUD={
   recipe:['fb-doserow','fb-ratio','fb-temp','fb-grind'],
   gear:['filter-gear'],
   pour:[],
-  log:['fb-time','bloom-field','filter-extra','filter-taste','fb-score','fb-tastenotes','fb-custom'],
+  log:['fb-grind-used','fb-time','bloom-field','filter-extra','filter-taste','fb-score','fb-tastenotes','fb-custom'],
 };
 const ALLE_BLOKKEN=[].concat(...Object.values(KAART_INHOUD));
 let pcOpen={recipe:false,pour:true,log:false};
@@ -1152,6 +1153,32 @@ function renderBrewBeanSummary(id,filter=false){
       grindStartShort(bean,formMethod)].filter(Boolean).join(' · ')
     :'pick a bean';
 }
+function filterGrindHistory(setup=pourAmounts()){
+  return brewGrindEvidence(formMethod,formBean,knownBrewGrinder(formMethod),
+    {dose:setup.dose,output:setup.output??setup.water,orientation:isAeropress(formMethod)?(pourRecipe()?.houding||'normaal'):null},editingId);
+}
+function renderFilterGrindReference(){
+  const slot=document.getElementById('f-grind-reference');
+  const planned=brewPlanValue('f-grind');
+  document.getElementById('f-grind-confirm').hidden=!planned||planned===brewPlanValue('f-grind-used');
+  const match=comparableGrindReference(filterGrindHistory());
+  const key=JSON.stringify([match?.id,match?.grind,match?.time,match?.grinder,match?.cup,planned]);
+  if(slot.dataset.reference===key)return;
+  slot.dataset.reference=key;
+  slot.replaceChildren();
+  if(!match)return;
+  const description=[match.grind,match.grinder,match.time,match.cup==='goed'?'tasted right':null].filter(Boolean).join(' · ');
+  slot.append(document.createTextNode('From a comparable brew: '+description));
+  if(planned===match.grind)return;
+  const button=document.createElement('button');
+  button.type='button';button.className='ws-key-link';button.textContent='Use as planned grind';
+  button.onclick=()=>{setVal('f-grind',match.grind);cardSummaries();};
+  slot.append(' ',button);
+}
+function recordPlannedFilterGrind(){
+  setVal('f-grind-used',brewPlanValue('f-grind'));
+  cardSummaries();
+}
 function cardSummaries(){
   const zet=(k,t)=>{const el=document.getElementById('sum-'+k);if(el)el.textContent=t;};
   const r=pourRecipe();
@@ -1162,6 +1189,7 @@ function cardSummaries(){
     .filter(Boolean).join('  \u00b7  ')):'write how you brew this');
 
   renderBrewBeanSummary('sum-bean',true);
+  renderFilterGrindReference();
 
   if(pc.total!=null)zet('pour','total '+pourFmt(pc.total)+(pc.draw!=null?(' \u00b7 drawdown '+pourFmt(pc.draw)):''));
   else if(pc.run)zet('pour',pourFmt(pc.el)+' \u00b7 '+((pc.steps[pourCur()]||{}).k||''));
@@ -1170,7 +1198,8 @@ function cardSummaries(){
   const score=document.getElementById('f-score').value;
   const cup=formCup?(cupById(formCup)||{}).n:'';
   const tijd=document.getElementById('f-time').value;
-  zet('log',(pc.total!=null||tijd)?[tijd?('time '+tijd):'',cup,'score '+(+score).toFixed(1)].filter(Boolean).join('  \u00b7  ')
+  const actualGrind=brewPlanValue('f-grind-used');
+  zet('log',(pc.total!=null||tijd||actualGrind)?[tijd?('time '+tijd):'',actualGrind?'grind '+actualGrind:'',cup,'score '+(+score).toFixed(1)].filter(Boolean).join('  \u00b7  ')
     :'opens by itself when you stop the clock');
 }
 /* ---------------- pour coach (filter) ----------------
@@ -1259,8 +1288,8 @@ function pourVulUitRecept(overschrijf){
   // wat de app voor deze boon heeft geleerd gaat voor de maalstand uit het
   // recept: die is op jouw molen gemeten
   const bean=beanById(formBean);
-  const geleerd=matchingDialAdvice(bean,pc.mid)?.grind;
-  const stand=geleerd||r.stand;
+  const geleerd=comparableGrindReference(filterGrindHistory())?.grind||matchingDialAdvice(bean,pc.mid)?.grind;
+  const stand=(overschrijf?r.stand:geleerd)||r.stand;
   if(stand&&(overschrijf||leeg('f-grind')))setVal('f-grind',stand);
   // de molen waarop het recept geschreven is, als je er nog geen koos
   if(r.molen&&(overschrijf||!formMolen)){formMolen=r.molen;renderFormMolens();}
@@ -1494,7 +1523,8 @@ async function pourFillWithAI(){
     setVal('f-dose',dose);setVal('f-yield',water);
     calc('yield');
     if(proposal.temp)setVal('f-temp',proposal.temp);
-    if(proposal.stand)setVal('f-grind',proposal.stand);
+    const stand=supportedGrindSetting(proposal.stand,filterGrindHistory(),{grind:brewPlanValue('f-grind-used')});
+    if(stand)setVal('f-grind',stand);
     pourBuild('yield');
     pourScheduleStatus('Schedule filled. You can edit every step.');
   }catch(e){
@@ -1544,10 +1574,11 @@ function pourSteps(){
   const el=document.getElementById('pc-steps');if(!el)return;
   const of0=document.getElementById('pc-of');
   renderPourTimeline();
+  document.getElementById('pc-btn').disabled=!pc.steps.length&&!pc.run;
   if(!pc.steps.length){
     el.innerHTML='<div class="rec-empty">no schedule yet — open <b>brew idea</b> above and write '+
       'how you brew this. Every step you put there lands here, and the clock runs it with you.</div>';
-    if(of0)of0.textContent='';
+    if(of0)of0.textContent='Add a step under Brew idea to start.';
     return;
   }
   const cur=pourCur();
