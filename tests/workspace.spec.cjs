@@ -34,3 +34,34 @@ test('own ratio or yield rescales the pour schedule and survives a dose change',
  await set('f-dose','15');await set('f-ratio','16');await page.evaluate(()=>pourPickRecipe('hoffmann'));r=await read();expect(r.last).toBe(251);expect(r.ratio).toBe('16.7');
  await set('f-ratio','16');await page.evaluate(()=>{go('home');openForm('v60');});const nieuw=await page.evaluate(()=>({dose:parseFloat(document.getElementById('f-dose').value)||recipeById(pc.rid).dose,last:pc.steps.at(-1).water}));expect(nieuw.last).toBe(Math.round(nieuw.dose*16.7));
 });
+
+
+test('coffee coach clears stale answers and handles truncated responses',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  localStorage.setItem('scc_ai_on','1');
+  setAiProv('openai');
+  document.getElementById('ai-key').value='sk-synthetic-own-key-12345678901234567890';
+  saveKey();
+  const original=window.fetch;
+  let call=0;
+  window.fetch=(url,options)=>{
+   if(!String(url).includes('api.openai.com'))return original(url,options);
+   call++;
+   return Promise.resolve(Response.json({choices:[call===1
+    ?{message:{content:'{"answer":"Eerste antwoord"}'},finish_reason:'stop'}
+    :{message:{content:'{"answer":"Afgekapt'},finish_reason:'length'}]}));
+  };
+  BrewWorkspace.openCoach();
+ });
+ const question=page.locator('#ws-ai-question');
+ const ask=page.locator('#ws-ai-send');
+ await question.fill('Wat past bij deze koffie?');
+ await ask.tap();
+ await expect(page.locator('#ws-ai-answer')).toHaveText('Eerste antwoord');
+ await question.fill('En een ander idee?');
+ await ask.tap();
+ await expect(page.locator('#ws-ai-status')).toContainText('was cut short');
+ await expect(page.locator('#ws-ai-answer')).toBeEmpty();
+ await expect(page.locator('#ws-ai-recipe')).toBeEmpty();
+});

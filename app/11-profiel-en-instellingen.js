@@ -490,6 +490,7 @@ function renderStem(){
   if(sel)sel.value=st.stem||'';
   if(lb){
     el.textContent=st.lbUit==='limit'?'today’s Lets Brew voice lines are used up — phone voice until midnight.'
+      :st.lbUit==='provider_security_block'?'ElevenLabs blocked speech generation for unusual activity. Contact ElevenLabs support. The coaches use the phone voice.'
       :st.lbUit==='not_set_up'?'the Lets Brew voice is not set up yet — the coaches use the phone voice.'
       :st.lbUit==='400'?'pick a voice from the list first — until then: phone voice.'
       :st.lbUit?'the Lets Brew voice is not available right now — phone voice.'
@@ -498,6 +499,7 @@ function renderStem(){
     return;
   }
   el.textContent=st.actief?('ElevenLabs voice on: '+(st.naam||'your chosen voice')+'.')
+    :st.spraakGeblokkeerd?'ElevenLabs blocked speech generation for unusual activity. Contact ElevenLabs support. The coaches use the phone voice.'
     :st.afgewezen?'ElevenLabs refused this key — the coaches use the phone voice.'
     :!st.sleutel?(st.stem?'voice '+(st.naam||'chosen')+' is remembered; paste your key in this tab to use it. until then: phone voice.':'no key — the coaches use the phone voice.')
     :'key in this tab — load your voices and pick one. until then: phone voice.';
@@ -535,7 +537,7 @@ function stemKies(){
   BrewStem.kiesStemId(sel.value,o&&o.dataset.naam||'');
   renderStem();
 }
-function stemTest(){BrewStem.zeg('Over drie tellen bloom, naar 45 gram.');}
+async function stemTest(){await BrewStem.zeg('Over drie tellen bloom, naar 45 gram.');renderStem();}
 
 /* ---------------- AI-budget: wat de AI deze maand kostte -------------------
    Anthropic geeft met een gewone sleutel nergens terug hoeveel tegoed er nog op

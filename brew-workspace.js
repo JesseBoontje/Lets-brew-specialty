@@ -70,7 +70,34 @@ const BrewWorkspace=(()=>{
  function recipePrompt(question){return 'Je bent de koffiecoach. Beantwoord de vraag met de beschikbare lokale gegevens. Vraag ontbrekende keuzes na als die nodig zijn. output betekent voor espresso de opbrengst in de kop en voor filter het totale gebruikte water, in gram. Senseo is een padmachine en een mokka pot gebruikt geen espresso-pompdruk. Retourneer uitsluitend JSON in de vorm '+recipeShape+'. Laat recipe weg bij algemene vragen. Gebruik voor filter de acties bloom, giet, wacht, swirl, roer, keer, pers of doorloop; voor espresso dose, shot of stop. grams is cumulatief, seconds oplopend. Een maalstand is alleen een schatting zonder eerdere meting op dezelfde molen. Vraag: '+question;}
  function scopedRecipe(input){const scope=selected();if(scope.methodId&&input.methodId!==scope.methodId)throw Error('The proposal uses a different brew method. Check your choice.');if(scope.beanId&&input.beanId&&input.beanId!==scope.beanId)throw Error('The proposal uses a different bean.');return BrewModel.validateRecipe(state,{...input,beanId:input.beanId||scope.beanId||null});}
  function showProposal(recipe){pending=recipe;const box=document.getElementById('ws-ai-recipe');box.innerHTML='<article class="ws-card"><h2>Brew idea proposal: '+h(recipe.naam)+'</h2><p>'+h(recipe.dose)+' g → '+h(Math.round(recipe.dose*recipe.ratio))+' g · '+h(recipe.temp)+' °C</p><p>'+h(recipe.over)+'</p><ol>'+recipe.stappen.map(st=>'<li>'+h(pourFmt(st.t))+' · '+h(st.d)+'</li>').join('')+'</ol><p class="ws-note">Not saved yet. Check the values and change them if needed.</p><div class="ws-actions"><button data-ws="save-proposal">Save as own brew idea</button><button data-ws="edit-proposal">Edit first</button><button data-ws="discard-proposal">Discard</button></div></article>';}
- async function ask(question){if(chatBusy)return;if(!aiReady()){go('profile');setToon('ai-card');toast('Turn on AI in Settings first.');return;}chatBusy=true;document.getElementById('ws-ai-send').disabled=true;const status=document.getElementById('ws-ai-status');status.textContent='Looking at your beans, gear and earlier brews…';try{const response=extractJSON(await askAI(chat.slice(-4).concat([{role:'user',content:recipePrompt(question)}]),1800,'brew'));if(typeof response.answer!=='string'||response.answer.length>15000)throw Error('The answer has no valid explanation.');document.getElementById('ws-ai-answer').textContent=response.answer;chat.push({role:'user',content:question},{role:'assistant',content:response.answer});chat=chat.slice(-6);if(response.recipe)showProposal(scopedRecipe(response.recipe));status.textContent='Answer received; nothing was saved automatically.';}catch(e){status.textContent=e.message||'The answer could not be processed.';}finally{chatBusy=false;document.getElementById('ws-ai-send').disabled=false;}}
+ async function ask(question){
+  if(chatBusy)return;
+  if(!aiReady()){go('profile');setToon('ai-card');toast('Turn on AI in Settings first.');return;}
+  chatBusy=true;
+  const button=document.getElementById('ws-ai-send');
+  const status=document.getElementById('ws-ai-status');
+  const answer=document.getElementById('ws-ai-answer');
+  button.disabled=true;
+  pending=null;
+  answer.textContent='';
+  document.getElementById('ws-ai-recipe').replaceChildren();
+  status.textContent='Looking at your beans, gear and earlier brews…';
+  try{
+   const messages=chat.slice(-4).concat([{role:'user',content:recipePrompt(question)}]);
+   const text=await askAI(messages,4000,'brew','coffee_coach');
+   let response;
+   try{response=extractJSON(text);}
+   catch{throw Error('The coach returned an unreadable answer. Try asking again.');}
+   if(typeof response?.answer!=='string'||!response.answer.trim()||response.answer.length>15000)
+    throw Error('The answer has no valid explanation. Try asking again.');
+   answer.textContent=response.answer;
+   chat.push({role:'user',content:question},{role:'assistant',content:response.answer});
+   chat=chat.slice(-6);
+   if(response.recipe)showProposal(scopedRecipe(response.recipe));
+   status.textContent='Answer received; nothing was saved automatically.';
+  }catch(e){status.textContent=e.message||'The answer could not be processed.';}
+  finally{chatBusy=false;button.disabled=false;}
+ }
  function saveProposal(){if(!pending)return;const recipe=structuredClone(pending);state.recipes.push(recipe);save();pending=null;document.getElementById('ws-ai-recipe').textContent='Brew idea saved. Find it under Brews → brew ideas.';}
  // Reuse the same validated recipe proposal in the editor for espresso and filter.
  aiRecipeSchema=async function(){const mid=recBewerk.mid,bean=formBean;openCoach({beanId:bean,methodId:mid});document.getElementById('ws-ai-question').value='Maak een '+(methodFamily(mid)==='espresso'?'espresso':'filter')+'recept voor deze methode, boon en mijn apparatuur.';await ask(document.getElementById('ws-ai-question').value);};

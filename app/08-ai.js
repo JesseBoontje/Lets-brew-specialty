@@ -120,22 +120,24 @@ function aiReserve(a,e){
   if(!a.server||!e||![429,403,503].includes(e.status)||!['limit','not_allowed','not_set_up'].includes(e.code))return null;
   const r=aiEigenProv();return getKey(r)?aiAanbieder(r):null;
 }
-function aiFetch(a,messages,mx,stream,oud){
+function aiFetch(a,messages,mx,stream,oud,format){
+  const body=a.lijf(messages,mx,aiModel(a.id),stream,oud);
+  if(a.server&&format)body.response_format=format;
   return fetch(a.url(),{method:"POST",headers:a.kop(getKey(a.id)),signal:AbortSignal.timeout(60000),
-    credentials:a.cred||'same-origin',body:JSON.stringify(a.lijf(messages,mx,aiModel(a.id),stream,oud))});
+    credentials:a.cred||'same-origin',body:JSON.stringify(body)});
 }
 // fout van de aanbieder, met status en (bij de eigen server) de code erbij
 async function aiFoutVan(res){const e=new Error(await apiFout(res));e.status=res.status;e.code=res._code;return e;}
-async function askAI(messages, maxTokens, bron){
+async function askAI(messages, maxTokens, bron, format){
   if(!aiReady())throw new Error('AI uit of geen sleutel');
   const mx=maxTokens||1000;
   if(typeof BrewWorkspace!=='undefined')messages=BrewWorkspace.withContext(messages,undefined,bron);
   const a=aiAanbieder();
-  try{return await askAIBij(a,messages,mx,bron);}
-  catch(e){const r=aiReserve(a,e);if(!r)throw e;toast('Lets Brew AI: '+aiFoutKort(e)+' — using your own key');return askAIBij(r,messages,mx,bron);}
+  try{return await askAIBij(a,messages,mx,bron,format);}
+  catch(e){const r=aiReserve(a,e);if(!r)throw e;toast('Lets Brew AI: '+aiFoutKort(e)+' — using your own key');return askAIBij(r,messages,mx,bron,format);}
 }
-async function askAIBij(a,messages,mx,bron){
-  let res=await aiFetch(a,messages,mx,false,false);
+async function askAIBij(a,messages,mx,bron,format){
+  let res=await aiFetch(a,messages,mx,false,false,format);
   if(a.server)aiLbLinks(res.headers.get('X-AI-Left'));
   if(!res.ok){
     const e=await aiFoutVan(res);
@@ -147,6 +149,8 @@ async function askAIBij(a,messages,mx,bron){
   }
   const data=await res.json();
   try{aiTel(a.verbruik(data),bron,a.id);setTimeout(aiMeldNa,900);}catch(e){}
+  if(format==='coffee_coach'&&(data.stop_reason==='max_tokens'||data.choices?.[0]?.finish_reason==='length'))throw new Error('The coach’s answer was cut short. Try a shorter question.');
+  if(format==='coffee_coach'&&data.stop_reason==='refusal')throw new Error('The coach could not answer this question. Try asking it another way.');
   const out=a.lees(data);
   if(!out)throw new Error('leeg antwoord');
   return out;

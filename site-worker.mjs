@@ -110,6 +110,13 @@ export async function stemRoute(request,env={}){
   catch(e){if(user)await stemTerug(env,user.id,day);throw e;}
   const terug=async res=>{if(user)await stemTerug(env,user.id,day);try{await r.body?.cancel();}catch{}return res;};
   if(!r.ok){
+   if(r.status===401||r.status===403){
+    const data=await leesJson(r,8192).catch(()=>null);
+    if(data?.detail?.status==='detected_unusual_activity'||data?.detail?.code==='detected_unusual_activity'){
+     if(user)console.warn({event:'elevenlabs_speech_blocked',providerStatus:r.status});
+     return terug(json({error:'ElevenLabs blocked speech generation for unusual activity. The app uses the phone voice.',code:'provider_security_block',...ps(r.status)},502));
+    }
+   }
    if(user)console.warn({event:'elevenlabs_speech_failed',providerStatus:r.status});
    return terug(fout(r.status));
   }

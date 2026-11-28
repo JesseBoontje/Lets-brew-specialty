@@ -305,3 +305,16 @@ test('social: een account op slot is voor anderen weg (feed, profiel, zoeken, vo
  assert.equal((await s('POST','/api/social/block',{handle:'troll'})).status,200);
  assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM follows').get().n,0);
 });
+
+
+test('coffee coach requests a fixed response schema only for supported non-streaming calls',()=>{
+ const messages=[{role:'user',content:'Kies een zetmethode.'}];
+ const body={messages,max_tokens:4000,response_format:'coffee_coach',output_config:{effort:'max'}};
+ const out=aiLijf(body,{});
+ assert.equal(out.output_config.effort,'low');
+ assert.equal(out.output_config.format.type,'json_schema');
+ assert.deepEqual(out.output_config.format.schema.required,['answer']);
+ assert.equal(out.output_config.format.schema.properties.recipe.additionalProperties,false);
+ assert.equal(aiLijf({...body,stream:true},{}).output_config,undefined);
+ assert.equal(aiLijf({...body,response_format:'other'},{}).output_config,undefined);
+});

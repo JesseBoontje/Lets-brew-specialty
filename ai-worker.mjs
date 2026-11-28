@@ -13,6 +13,19 @@ export const AI_MODEL_STANDAARD='claude-sonnet-5-5';
 const MAX_AI_BODY=6*1024*1024, MAX_TOKENS=4000, MAX_BERICHTEN=60, MAX_TEKST=200000, MAX_BEELDEN=4;
 const HANDLE=/^[a-z0-9_]{3,20}$/;
 const fout=e=>Object.assign(Error(e),{fout:e});
+const TEKST={type:'string'},GETAL={type:'number'};
+const COACH_SCHEMA={
+ type:'object',additionalProperties:false,required:['answer'],
+ properties:{
+  answer:TEKST,
+  recipe:{type:'object',additionalProperties:false,required:['name','methodId','dose','output','temperature','steps'],properties:{
+   name:TEKST,methodId:TEKST,beanId:{type:['string','null']},dose:GETAL,output:GETAL,temperature:GETAL,
+   grind:TEKST,targetGrind:TEKST,explanation:TEKST,
+   steps:{type:'array',items:{type:'object',additionalProperties:false,required:['seconds','action','text'],
+    properties:{seconds:{type:'integer'},action:TEKST,text:TEKST,grams:GETAL,valve:{enum:['open','dicht']}}}}
+  }}
+ }
+};
 
 /* vaste lijst: env.AI_MODEL mag er meer noemen, met komma's; de eerste is de standaard */
 export function aiModellen(env){
@@ -46,6 +59,9 @@ export function aiLijf(body,env){
   })};
  });
  const out={model,max_tokens:mx,messages};
+ if(body.response_format==='coffee_coach'&&body.stream!==true&&model===AI_MODEL_STANDAARD){
+  out.output_config={effort:'low',format:{type:'json_schema',schema:COACH_SCHEMA}};
+ }
  if(body.stream===true)out.stream=true;
  if(typeof body.system==='string')out.system=tel(body.system);
  else if(Array.isArray(body.system)){
