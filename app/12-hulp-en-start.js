@@ -53,16 +53,17 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 })();
 
 // Start after all controllers are loaded; stored data is never replaced on read failure.
-/* Het beginscherm: vier tekeningen van 0,35 s en dan het logo 0,6 s (samen
-   2 s, zie de keyframes in styles.css). Een tik slaat over. Wie de app via
+/* Het beginscherm: vier tekeningen van elk 0,75 s. Een tik slaat over. Wie de app via
    een link naar een ander scherm, een snelkoppeling of een melding opent,
    gaat meteen door. Onder automatische tests ook meteen, tenzij een test
    window.__splashTest zet. */
-const SPLASH_MS=2000;
+const SPLASH_MS=3000;
 function splashWacht(eerst){
   if(eerst!=='home'||pendingQuickBrew||pendingBrewParam)return Promise.resolve();
   if(navigator.webdriver&&!window.__splashTest)return Promise.resolve();
-  const rest=SPLASH_MS-performance.now();
+  const animation=document.getElementById('sf4')?.getAnimations?.()[0];
+  const positie=typeof animation?.currentTime==='number'?animation.currentTime:performance.now();
+  const rest=SPLASH_MS-positie;
   if(rest<=0)return Promise.resolve();
   return new Promise(res=>{
     // op 'click' (na het loslaten), niet op pointerdown: anders landt de klik
@@ -74,7 +75,8 @@ function splashWacht(eerst){
       if(e){document.addEventListener('click',slik,true);setTimeout(()=>document.removeEventListener('click',slik,true),400);}
       res();};
     if(el)el.addEventListener('click',door);
-    setTimeout(()=>door(),rest);
+    if(animation)animation.finished.then(()=>door(),()=>door());
+    else setTimeout(()=>door(),rest);
   });
 }
 window.addEventListener('DOMContentLoaded',()=>Promise.resolve(loadPromise).catch(()=>{}).then(async()=>{
