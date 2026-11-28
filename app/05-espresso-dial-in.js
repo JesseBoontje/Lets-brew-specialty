@@ -10,6 +10,7 @@ function openDialIn(methodId){
   editingId=null;
   const valid=methodId&&state.methods.find(m=>m.id===methodId&&methodFamily(m)==='espresso');
   formMethod=valid?methodId:(state.methods.filter(m=>m.on&&methodFamily(m)==='espresso')[0]?.id||'espresso');
+  document.getElementById('di-sub').textContent=methodById(formMethod)?.name||'espresso';
   // geen doel meegekregen? val terug op het recept dat je hier het laatst koos
   const bewaard=(state.lastRecipe||{})[formMethod];
   const rec=recipeById(bewaard);

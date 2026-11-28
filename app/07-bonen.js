@@ -184,17 +184,13 @@ function brewBeanMet(beanId,mid){
   if(!mid)mid=(state.methods.filter(m=>m.on)[0]||{}).id||null;
   if(mid&&methodById(mid)?.on&&b.lastMethod!==mid){b.lastMethod=mid;save();}
   if(methodFamily(mid)==='espresso'){
-    pendingTarget=null;formPrep={};pendingRecipe=null;openDialIn(mid);
-    setTimeout(()=>{
-      pickDiBean(beanId);
-      // je laatste shot met deze boon op deze machine is het beste startpunt
-      if(featOn('smartdefaults')){
-        const l=state.brews.filter(x=>x.beanId===beanId&&x.method===mid).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
-        if(l){if(l.dose)setVal('di-dose',l.dose);if(l.yield)setVal('di-yield',l.yield);if(l.grind)setVal('di-grind',l.grind);if(typeof diAdvice==='function')diAdvice();}
-      }
-    },0);
-  }
-  else{openForm(mid);setTimeout(()=>pickBean(beanId),0);}
+    pendingTarget=null;formBean=beanId;formPrep={};pendingRecipe=null;openDialIn(mid);
+    // Je laatste shot met deze boon op deze machine is het beste startpunt.
+    if(featOn('smartdefaults')){
+      const l=state.brews.filter(x=>x.beanId===beanId&&x.method===mid).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
+      if(l){if(l.dose)setVal('di-dose',l.dose);if(l.yield)setVal('di-yield',l.yield);if(l.grind)setVal('di-grind',l.grind);diAdvice();}
+    }
+  }else openForm(mid,beanId);
 }
 function routeTip(b){
   const r=b.roast||'';

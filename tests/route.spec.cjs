@@ -38,6 +38,32 @@ test('omni bean asks the way, last choice on top, espresso lands on dial-in pref
  expect(await page.evaluate(()=>[document.getElementById('di-dose').value,document.getElementById('di-grind').value,formBean])).toEqual(['18','11','omni']);
 });
 
+test('a bean preference never replaces an explicitly selected brewing method',async({page})=>{
+ await open(page,zet);
+ await page.evaluate(()=>{
+  const bean=beanById('omni');
+  bean.method='espresso';
+  bean.methods=['espresso','aeropress','v60'];
+ });
+ for(const [method,label] of [['aeropress','AeroPress'],['v60','V60'],['espresso','Espresso']]){
+  await page.locator('#nav [data-p="home"]').tap();
+  await page.locator('#page-home [data-ws="new-brew"]').tap();
+  await page.locator('#choosebean-list .bean-card',{hasText:'Guji omni'}).tap();
+  await page.locator('#route-pop [data-m="'+method+'"]').tap();
+  if(method==='espresso'){
+   await expect(page.locator('#page-dialin')).toBeVisible();
+   await expect(page.locator('#di-sub')).toHaveText(label);
+   await expect(page.locator('#di-beans .sel')).toHaveText('Guji omni');
+  }else{
+   await expect(page.locator('#page-form')).toBeVisible();
+   await expect(page.locator('#form-methods .sel')).toContainText(label);
+   await expect(page.locator('#form-beans .sel')).toHaveText('Guji omni');
+   expect(await page.evaluate(()=>pc.mid)).toBe(method);
+  }
+  expect(await page.evaluate(()=>[formMethod,formBean])).toEqual([method,'omni']);
+ }
+});
+
 test('espresso and filter beans go straight on; two own methods ask; switch off skips the question',async({page})=>{
  await open(page,zet);
  await page.evaluate(()=>brewBean('esp'));

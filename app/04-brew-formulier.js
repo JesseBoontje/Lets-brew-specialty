@@ -152,14 +152,14 @@ async function updateDialIn(beanId,method){
     }
   }catch(e){/* stil: volgende keer weer proberen */}
 }
-function openForm(methodId){
+function openForm(methodId,beanId=null){
   pc.ratio=null;      // een eigen verhouding geldt alleen voor de brew waarin je hem typte
   editingId=null;formRecipeSnapshot=null;const valid=methodId&&state.methods.find(m=>m.id===methodId&&m.on);formMethod=valid?methodId:(state.methods.filter(m=>m.on)[0]?.id||'espresso');
   document.getElementById('form-title').textContent='new brew';
   ['f-title','f-dose','f-yield','f-ratio','f-time','f-temp','f-grind','f-notes','f-tagnew','f-bloom-g','f-bloom-s','f-draw','f-brewer'].forEach(i=>setVal(i,''));
   formBed=null;formCup=null;formMolen=null;molenZelf=false;bloomZelf={g:false,s:false};formOud={};
   setVal('f-score',8);document.getElementById('score-big').textContent='8.0';
-  formBean=null;formTags=[];formCustom=[];pendingTarget=null;formPrep={};wheelOpen=null;
+  formBean=beanId;formTags=[];formCustom=[];pendingTarget=null;formPrep={};wheelOpen=null;
   if(featOn('smartdefaults')){
     const last=state.brews.filter(x=>x.method===formMethod).sort((a,b)=>b.ts-a.ts)[0];
     if(last){setVal('f-dose',last.dose||'');setVal('f-yield',last.yield||'');setVal('f-ratio',last.ratio||'');
@@ -168,6 +168,14 @@ function openForm(methodId){
       setVal('f-brewer',last.brewer||'');formMolen=last.grinder||null;}
   }
   renderFormMethods();renderFormBeans();renderFormTags();renderCustomFields();renderDialInHint();renderFormMolens();applyAIVisibility();go('form');
+  const methodRail=document.getElementById('form-methods');
+  const selected=methodRail.querySelector('.sel');
+  if(selected){
+    const railRect=methodRail.getBoundingClientRect(),choiceRect=selected.getBoundingClientRect();
+    if(choiceRect.left<railRect.left||choiceRect.right>railRect.right){
+      methodRail.scrollLeft+=choiceRect.left-railRect.left-(railRect.width-choiceRect.width)/2;
+    }
+  }
 }
 function openEdit(b){
   if(!b)return;
