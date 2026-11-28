@@ -368,12 +368,12 @@ function renderBeanMode(){
 }
 function beanZetMode(w){beanFormWens=!!w;renderBeanMode();}
 /* Vanuit een brew een nieuwe boon maken: na opslaan ga je terug naar die brew,
-   met de nieuwe boon al gekozen. 'choosebean', 'form' of 'dialin'; anders null. */
+   met de nieuwe boon al gekozen. 'home' is de terugknop voor het beginscherm. */
 let beanFormTerug=null;
 function beanFormWeg(){const t=beanFormTerug;beanFormTerug=null;editingBean=null;editingWens=null;go(t||'beans');}
 function openBeanForm(wens,terug){
   editingBean=null; editingWens=null; beanFormWens=!!wens;
-  beanFormTerug=(!wens&&['choosebean','form','dialin'].includes(terug))?terug:null;
+  beanFormTerug=(!wens&&['home','choosebean','form','dialin'].includes(terug))?terug:null;
   ['b-name','b-roaster','b-origin','b-process','b-variety','b-altitude','b-roastdate','b-roasternotes','b-url','b-notes','b-price','b-bagsize'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
   document.getElementById('scan-status').textContent='';
   const er=document.getElementById('enrich-row');if(er)er.style.display='none';
@@ -479,7 +479,7 @@ function saveBean(){
       toast('✓ moved from your list to your shelf');}
     else toast('✓ bean saved');
     const terug=beanFormTerug;beanFormTerug=null;
-    if(terug){editingWens=null;save();beanPhoto=null;naNieuweBoon(terug,data.id);return;}
+    if(terug&&terug!=='home'){editingWens=null;save();beanPhoto=null;naNieuweBoon(terug,data.id);return;}
   }
   beanFormTerug=null;editingWens=null;save();beanPhoto=null;go('beans');
 }

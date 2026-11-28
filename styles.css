@@ -16,12 +16,12 @@
   #bg-bean svg{position:absolute;right:-120px;top:22%;width:420px;height:520px;opacity:.055;
     fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;filter:url(#wobble);}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0;}
-  html,body{height:100%;overflow:hidden;}
+  html,body{height:100%;overflow:hidden;overscroll-behavior-x:none;}
   body{background:var(--desk);font-family:'Patrick Hand','Segoe Print',cursive;color:var(--ink);font-size:18px;display:flex;justify-content:center;}
   .hand{font-family:'Caveat',cursive;font-weight:700;letter-spacing:.4px;}
 
   .phone{width:100%;max-width:430px;height:100vh;height:100dvh;background:var(--paper);position:relative;display:flex;flex-direction:column;overflow:hidden;}
-  .screen{flex:1;min-height:0;overflow-y:auto;padding:0 22px 120px;-webkit-overflow-scrolling:touch;}
+  .screen{flex:1;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-x:none;padding:0 22px 120px;-webkit-overflow-scrolling:touch;}
   .screen::-webkit-scrollbar{display:none;}
   .statusbar{display:flex;justify-content:flex-end;align-items:center;padding:14px 22px 4px;font-size:15px;color:var(--ink-soft);}
 
@@ -50,7 +50,7 @@
   .methods{padding:16px 12px;margin-bottom:16px;}
   .methods .lbl{color:var(--ink-soft);font-size:19px;padding:0 8px 12px;display:flex;justify-content:space-between;align-items:center;}
   .methods .lbl a{font-size:16px;border-bottom:1.5px solid var(--line);cursor:pointer;}
-  .methods-scroll{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y;overscroll-behavior-x:contain;padding:0 6px 4px;}
+  .methods-scroll{display:flex;gap:8px;touch-action:pan-x pan-y;padding:0 6px 4px;}
   .methods-scroll::-webkit-scrollbar{display:none;}
   .method{font:inherit;flex:none;width:74px;text-align:center;cursor:pointer;border:none;background:none;color:var(--ink);padding:10px 4px;border-radius:18px;}
   .method:active{background:rgba(0,0,0,.04);}
@@ -134,8 +134,8 @@
   .voice-row #voice-mic{transition:background .18s ease,border-color .18s ease;}
   .voice-row #voice-mic[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--ink);}
   .voice-row #voice-mic[aria-pressed="true"] .acic{stroke:var(--cream);}
-  .field-row .field{flex:1;}
-  .method-pick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;}
+  .field-row .field{flex:1;min-width:0;}
+  .method-pick{display:flex;gap:8px;padding:2px 2px 6px;}
   .method-pick::-webkit-scrollbar{display:none;}
   .mp{flex:none;padding:10px 16px;border-radius:16px;background:var(--card);border:2px solid var(--line);filter:url(#wobble);font-family:inherit;font-size:18px;color:var(--ink-soft);cursor:pointer;display:inline-flex;align-items:center;gap:7px;}
   .mp.sel{border-color:var(--ink);color:var(--ink);}
@@ -532,11 +532,13 @@
   .acic{width:20px;height:20px;fill:none;stroke:var(--ink-soft);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:url(#wobble-rough);vertical-align:middle;}
   .icon-btn{background:none;border:none;cursor:pointer;padding:3px 4px;display:inline-flex;align-items:center;}
   .icon-btn:active .acic{stroke:var(--ink);}
-  .link-pick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;}
+  .link-pick{display:flex;gap:8px;padding:2px 2px 6px;}
+  .methods-scroll,.method-pick,.link-pick,.la-shapepick{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:none;}
   /* de recept-keuze in het brewformulier staat stil: geen overgang of beweging op de knoppen */
   #pc-pick .lp{transition:none;animation:none;transform:none;}
   /* methodes in de recepteditor: één rij, alleen zijwaarts scrollen */
-  #rec-methods{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior-x:contain;padding:5px 4px 8px;}
+  #b-roast,#beanform-methods,#rec-methods{touch-action:pan-x;}
+  #rec-methods{flex-wrap:nowrap;padding:5px 4px 8px;}
   .rec-switch{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:6px 2px;background:none;border:none;font-family:inherit;font-size:17px;color:var(--ink);cursor:pointer;min-height:44px;}
   .rec-switch small{color:var(--ink-soft);font-size:14px;}
   .rec-switch .rs-bol{width:38px;height:22px;border-radius:12px;border:2px solid var(--line);background:var(--card);position:relative;flex:none;}
@@ -712,7 +714,7 @@
   .la-hexpl{font-size:16px;line-height:1.4;color:var(--ink-soft);margin-top:8px;min-height:4.2em;}
   .la-pool{stroke:var(--la-coffee);}
   /* de vormkiezer: dezelfde kopjes als bij de vormen, maar klein en aantikbaar */
-  .la-shapepick{display:flex;gap:9px;overflow-x:auto;padding:2px 2px 6px;}
+  .la-shapepick{display:flex;gap:9px;padding:2px 2px 6px;}
   .la-shapepick button{flex:none;background:none;border:none;padding:0;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;opacity:.55;}
   .la-shapepick button[aria-pressed="true"]{opacity:1;}
@@ -1726,7 +1728,7 @@ html.randen .sketch.rand-on{filter:none;}
 .volg-it-k .feed-knop .acic{stroke:var(--ink);width:18px;height:18px;}
 .volg-it-k .feed-knop.aan .acic{fill:var(--accent-soft);stroke:var(--accent-soft);}
 /* de feed: één kaart per scherm, verticaal vegen */
-.feed-reel{flex:1;min-height:0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+.feed-reel{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:none contain;-webkit-overflow-scrolling:touch;}
 .feed-plek{height:100%;box-sizing:border-box;padding:14px 12px 92px;scroll-snap-align:start;scroll-snap-stop:always;}
 .feed-meer{display:flex;align-items:center;justify-content:center;color:var(--ink-soft);}
 .feed-kaart{position:relative;height:100%;background:var(--accent);color:var(--paper);border-radius:26px;overflow:hidden;}

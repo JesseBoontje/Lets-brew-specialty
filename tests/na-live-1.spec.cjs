@@ -138,6 +138,42 @@ test('Home: no intro line, "＋ new brew" and "brew ideas" side by side, brew id
  await expect(page.locator('#page-recipes')).toBeVisible();
 });
 
+test('Home opens New Bean beside Coffee coach, and the choice rows scroll sideways only',async({page})=>{
+ await open(page);
+ await page.setViewportSize({width:320,height:700});
+ const bean=page.locator('#page-home [data-ws="new-bean"]');
+ const coach=page.locator('#page-home [data-ws="coach"]');
+ const [left,right]=await Promise.all([bean.boundingBox(),coach.boundingBox()]);
+ expect(left.x+left.width).toBeLessThan(right.x);
+ expect(left.y).toBe(right.y);
+ await bean.tap();
+ await expect(page.locator('#beanform-title')).toHaveText('New Bean');
+ const dimensions=await page.evaluate(()=>{
+  const screen=document.querySelector('#page-beanform .screen');
+  return {
+   screen:{overflow:getComputedStyle(screen).overflowX,delta:screen.scrollWidth-screen.clientWidth},
+   rows:['b-roast','beanform-methods'].map(id=>{
+    const el=document.getElementById(id),style=getComputedStyle(el);
+    return {x:style.overflowX,y:style.overflowY,touch:style.touchAction,wide:el.scrollWidth>el.clientWidth,tall:el.scrollHeight>el.clientHeight};
+   })
+  };
+ });
+ expect(dimensions.screen).toEqual({overflow:'hidden',delta:0});
+ expect(dimensions.rows).toEqual(Array.from({length:2},()=>({x:'auto',y:'hidden',touch:'pan-x',wide:true,tall:false})));
+ await page.locator('#b-roast button').first().evaluate(button=>{
+  button.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[new Touch({identifier:1,target:button,clientX:30,clientY:300})]}));
+  button.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[new Touch({identifier:1,target:button,clientX:140,clientY:300})]}));
+ });
+ await expect(page.locator('#page-beanform')).toBeVisible();
+ await page.locator('#page-beanform').getByRole('button',{name:'Cancel'}).tap();
+ await expect(page.locator('#page-home')).toBeVisible();
+ await bean.tap();
+ await page.locator('#b-name').fill('Guji vanaf Home');
+ await page.locator('#b-save').tap();
+ await expect(page.locator('#page-beans')).toBeVisible();
+ await expect(page.locator('#beans-list')).toContainText('Guji vanaf Home');
+});
+
 test('method drawings fall back: unknown method on a synced brew, a broken path in an old state',async({page})=>{
  await open(page,()=>{
   if(localStorage.getItem('mtTest'))return;localStorage.setItem('mtTest','1');

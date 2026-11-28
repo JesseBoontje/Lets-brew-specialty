@@ -34,18 +34,20 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   const ph=document.querySelector('.phone');
   if(!ph)return;
   ph.addEventListener('touchstart',e=>{
-    if(e.touches.length!==1){tracking=false;return;}
+    const inBediening=e.target instanceof Element&&e.target.closest('.methods-scroll,.method-pick,.link-pick,.la-shapepick,input,select,textarea');
+    if(e.touches.length!==1||inBediening){tracking=false;return;}
     const t=e.touches[0];
     // alleen starten als de veeg dicht bij de linkerrand begint
     tracking = t.clientX < 45;
     sx=t.clientX;sy=t.clientY;
   },{passive:true});
+  ph.addEventListener('touchcancel',()=>{tracking=false;},{passive:true});
   ph.addEventListener('touchend',e=>{
     if(!tracking)return;tracking=false;
     const t=e.changedTouches[0];
     const dx=t.clientX-sx, dy=t.clientY-sy;
     // duidelijke horizontale veeg naar rechts, weinig verticaal
-    if(dx>70 && Math.abs(dy)<60){
+    if(dx>70&&Math.abs(dy)<60&&dx>Math.abs(dy)*1.7){
       // niet terug vanaf splash/naam
       if(currentPage!=='welcome')goBack();
     }
