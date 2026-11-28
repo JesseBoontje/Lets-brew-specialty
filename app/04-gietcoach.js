@@ -639,13 +639,21 @@ function dichtKnop(){
   sluit();
 }
 function sluit(){
+  if(open&&pc.total!=null){
+    const art=document.getElementById('pc-art');
+    copyCoachDrawing($('tek'),art);art.dataset.k='coach-done';
+  }
   open=false; wakeUit();
   BrewStem.stil();
   const el=document.getElementById('gietcoach'); if(el)el.hidden=true;
   document.body.classList.remove('gc-open');
   if(raf){cancelAnimationFrame(raf);raf=0;}
 }
-return {openen,sluit,isOpen:()=>open,snelheid:n=>{speed=n>1?n:1;},
+function poster(target){
+  if(!open){maak();bouw();teken(0);}
+  copyCoachDrawing($('tek'),target);
+}
+return {openen,sluit,poster,isOpen:()=>open,snelheid:n=>{speed=n>1?n:1;},
         stand:()=>({fase,t,eindT,cur:cur(),starts:starts.slice(),S:S.map(x=>({t:x.t,g:x.g,k:x.k,dur:x.dur,wissel:x.wissel})),water,droog:R&&R.droog,serverG:sim.S})};
 })();
 function gcOpen(){gc.openen();}

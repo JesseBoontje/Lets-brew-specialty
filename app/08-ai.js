@@ -123,6 +123,7 @@ function aiReserve(a,e){
 function aiFetch(a,messages,mx,stream,oud,format){
   const body=a.lijf(messages,mx,aiModel(a.id),stream,oud);
   if(a.server&&format)body.response_format=format;
+  if(a.id==='anthropic'&&format==='brew_web')body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:2}];
   return fetch(a.url(),{method:"POST",headers:a.kop(getKey(a.id)),signal:AbortSignal.timeout(60000),
     credentials:a.cred||'same-origin',body:JSON.stringify(body)});
 }

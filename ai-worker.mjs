@@ -62,6 +62,10 @@ export function aiLijf(body,env){
  if(body.response_format==='coffee_coach'&&body.stream!==true&&model===AI_MODEL_STANDAARD){
   out.output_config={effort:'low',format:{type:'json_schema',schema:COACH_SCHEMA}};
  }
+ if(body.response_format==='brew_web'&&body.stream!==true){
+  out.max_tokens=Math.min(mx,3200);
+  out.tools=[{type:'web_search_20250305',name:'web_search',max_uses:2}];
+ }
  if(body.stream===true)out.stream=true;
  if(typeof body.system==='string')out.system=tel(body.system);
  else if(Array.isArray(body.system)){
@@ -108,7 +112,7 @@ async function ai(request,env){
  // Workers ondersteunt manual, en een 3xx blijft hieronder een fout.
  let res;
  try{
-  res=await fetch(ANTHROPIC,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json','x-api-key':sleutel,'anthropic-version':'2023-06-01'},body:JSON.stringify(lijf)});
+  res=await fetch(ANTHROPIC,{method:'POST',redirect:'manual',signal:lijf.tools?AbortSignal.timeout(55000):undefined,headers:{'Content-Type':'application/json','x-api-key':sleutel,'anthropic-version':'2023-06-01'},body:JSON.stringify(lijf)});
  }catch{
   console.warn({event:'anthropic_request_failed'});
   await telTerug(env,user.id,day);
@@ -132,12 +136,24 @@ async function ai(request,env){
   const druk=res.status===429||res.status===529;
   const providerStatus=Number.isInteger(res.status)&&res.status>=100&&res.status<600?res.status:0;
   console.warn({event:'anthropic_http_error',providerStatus});
-  return json({error:druk?'Lets Brew AI is busy. Try again in a minute.':'Lets Brew AI could not answer this time.',providerStatus},druk?503:502,kop);
+  const error=druk?'Lets Brew AI is busy. Try again in a minute.':lijf.tools&&[400,403].includes(providerStatus)
+   ?'Anthropic did not accept web search. Check that web search is enabled and the model supports it.'
+   :'Lets Brew AI could not answer this time.';
+  return json({error,providerStatus},druk?503:502,kop);
  }
  const kop={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-AI-Left':left};
  if(lijf.stream&&res.body)return new Response(res.body,{status:200,headers:{...kop,'Content-Type':'text/event-stream; charset=utf-8'}});
  let data;
  try{data=await res.json();}catch{return json({error:'Lets Brew AI gave an answer the app cannot read.'},502,{'X-AI-Left':left});}
+ if(lijf.tools){
+  const content=Array.isArray(data.content)?data.content:[];
+  data={stop_reason:data.stop_reason,usage:data.usage,content:content.flatMap(block=>{
+   if(block.type==='text')return [{type:'text',text:block.text,citations:(block.citations||[]).map(({type,url,title})=>({type,url,title}))}];
+   if(block.type==='web_search_tool_result'&&Array.isArray(block.content))
+    return [{type:block.type,content:block.content.map(({type,url,title})=>({type,url,title}))}];
+   return [];
+  })};
+ }
  return json(data,200,{'X-AI-Left':left});
 }
 

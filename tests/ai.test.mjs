@@ -318,3 +318,27 @@ test('coffee coach requests a fixed response schema only for supported non-strea
  assert.equal(aiLijf({...body,stream:true},{}).output_config,undefined);
  assert.equal(aiLijf({...body,response_format:'other'},{}).output_config,undefined);
 });
+
+test('brew web mode adds only the capped Anthropic search tool and returns compact source metadata',async()=>{
+ const env=omgeving();
+ const who=await gebruiker(env,'searcher',{ai:1});
+ const original=globalThis.fetch;
+ let outbound;
+ globalThis.fetch=async(url,init)=>{
+  outbound=JSON.parse(init.body);
+  return Response.json({stop_reason:'end_turn',usage:{output_tokens:60},content:[
+   {type:'server_tool_use',input:{query:'AeroPress standard recipe'}},
+   {type:'web_search_tool_result',content:[{type:'web_search_result',url:'https://example.org/recipe',title:'Recipe',encrypted_content:'provider-only'}]},
+   {type:'text',text:'{"source":"https://example.org/recipe"}',citations:[{type:'web_search_result_location',url:'https://example.org/recipe',cited_text:'quoted text'}]}
+  ]});
+ };
+ try{
+  const result=await vraag(env,who,'POST','/api/ai',{...VRAAG,max_tokens:99000,response_format:'brew_web',tools:[{name:'untrusted'}]});
+  assert.equal(result.status,200);
+  assert.deepEqual(outbound.tools,[{type:'web_search_20250305',name:'web_search',max_uses:2}]);
+  assert.equal(outbound.max_tokens,3200);
+  assert.deepEqual(result.data.content[0].content,[{type:'web_search_result',url:'https://example.org/recipe',title:'Recipe'}]);
+  assert.match(result.data.content[1].text,/example.org/);
+  assert.doesNotMatch(result.tekst,/provider-only|quoted text|AeroPress standard recipe/);
+ }finally{globalThis.fetch=original;}
+});

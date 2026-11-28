@@ -113,7 +113,10 @@
             <span class="pc-arr">&rsaquo;</span></button>
           <div class="pc-body" id="pcb-recipe">
             <div class="link-pick" id="pc-pick"></div>
+            <div data-brew-goal="pc"></div>
             <div id="pc-amounts"></div>
+            <div id="pc-setup"></div>
+            <div data-brew-tools="pc"></div>
             <div class="pc-schedule-heading">
               <h2 class="hand">schedule</h2>
               <button type="button" id="pc-ai" class="lp" onclick="pourFillWithAI()">Fill with AI</button>
@@ -137,11 +140,12 @@
             <span class="pc-arr">&rsaquo;</span></button>
           <div class="pc-body" id="pcb-pour">
             <div id="pc-art"></div>
-            <div class="pc-clockrow" id="pc-clock">
-              <div><span class="pc-time hand" id="pc-time">0:00</span><div class="pc-of" id="pc-of"></div></div>
-              <button type="button" class="e61-btn" id="pc-btn" onclick="pourToggle()">start</button>
+            <div class="coach-clock" id="pc-clock">
+              <span class="pc-time hand" id="pc-time">0:00</span><div class="pc-of" id="pc-of"></div>
             </div>
-            <div id="pc-steps"></div>
+            <div id="pc-timeline"></div>
+            <button type="button" class="e61-btn coach-start" id="pc-btn" onclick="pourToggle()">start</button>
+            <details class="coach-all-steps" open><summary>all steps</summary><div id="pc-steps"></div></details>
             <div class="set-d" id="pc-note" style="margin-top:8px;font-size:14px">the recipe runs with the clock. Off schedule? Tap the step when you actually do it and the rest shifts with you. Stop when the bed runs dry.</div>
           </div>
         </div>
@@ -149,13 +153,17 @@
           <button type="button" class="pc-head" onclick="cardToggle('log')">
             <span class="pc-n hand">how was it</span><span class="pc-sum" id="sum-log"></span>
             <span class="pc-arr">&rsaquo;</span></button>
-          <div class="pc-body" id="pcb-log"></div>
+          <div class="pc-body" id="pcb-log"><div data-brew-feedback="pc"></div></div>
         </div>
       </div>
 
       <details class="pcard sketch soft" id="fb-compact" hidden>
         <summary class="pc-head"><span class="pc-n hand">brew steps</span><span class="pc-sum" id="compact-recipe"></span></summary>
-        <ol class="compact-brew-steps" id="compact-steps"></ol>
+        <div class="compact-brew-body">
+          <div data-brew-goal="compact"></div>
+          <div data-brew-tools="compact"></div>
+          <ol class="compact-brew-steps" id="compact-steps"></ol>
+        </div>
       </details>
       <div class="field-row" id="fb-doserow">
         <div class="field" id="fb-dose"><label for="f-dose" id="f-dose-label">dose (g)</label><input id="f-dose" type="number" inputmode="decimal" step="0.1" oninput="calc('dose');vulBloomAuto();pourRecalc()"></div>
@@ -206,6 +214,19 @@
         <button class="profile-btn" onclick="addPrepItem()" style="margin-top:4px">＋ own step</button>
       </div>
 
+      <details class="pcard sketch brew-section" id="compact-coach" hidden open>
+        <summary class="pc-head"><span class="pc-n hand">brew timer</span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+          <div class="coach-art" id="compact-art"></div>
+          <div class="coach-clock"><span class="hand" id="compact-time">0:00</span></div>
+          <div id="compact-timeline"></div>
+          <button class="e61-btn coach-start" type="button" id="compact-start" onclick="toggleCompactClock()">start</button>
+        </div>
+      </details>
+      <details class="pcard sketch soft brew-section" id="compact-log">
+        <summary class="pc-head"><span class="pc-n hand">how was it</span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+          <div data-brew-feedback="compact"></div>
       <div class="field" id="fb-score"><label>score</label>
         <div class="score-row"><input id="f-score" type="range" min="0" max="10" step="0.1" value="8" oninput="document.getElementById('score-big').textContent=(+this.value).toFixed(1)">
         <span class="score-big hand" id="score-big">8.0</span></div></div>
@@ -221,6 +242,8 @@
         <button class="profile-btn" onclick="addCustomField()" style="margin-top:4px">＋ add custom field</button>
       </div>
 
+        </div>
+      </details>
       <button class="save-btn" onclick="saveBrew()">save brew</button>
     </div>
   </div>
@@ -245,6 +268,7 @@
       <details class="pcard sketch soft brew-section" id="di-idea-card">
         <summary class="pc-head"><span class="pc-n hand">brew idea</span><span class="pc-sum" id="di-idea-summary"></span><span class="pc-arr">&rsaquo;</span></summary>
         <div class="pc-body">
+          <div data-brew-goal="di"></div>
           <div class="di-goal" id="di-goal"></div>
           <details class="brew-gear-options">
             <summary>Puck prep &amp; machine settings</summary>
@@ -252,98 +276,23 @@
             <div id="di-prep-list"></div>
             <button type="button" class="profile-btn" onclick="addPrepItem()">＋ own step</button>
           </details>
+          <div data-brew-tools="di"></div>
+          <div class="field" id="di-plan-field">
+            <label for="di-plan">schedule</label>
+            <textarea id="di-plan" rows="4" placeholder="One step per line" maxlength="1800" oninput="editEspressoSchedule(this.value)"></textarea>
+          </div>
         </div>
       </details>
 
       <details class="pcard sketch brew-section" id="di-clock-card" open>
         <summary class="pc-head"><span class="pc-n hand">shot timer</span><span class="pc-arr">&rsaquo;</span></summary>
         <div class="pc-body">
-        <div class="e61-box" id="e61" onclick="e61Toggle()">
-          <svg viewBox="0 0 240 236">
-            <defs><clipPath id="e61-cupclip">
-              <path d="M99 181 Q120 177 141 181 Q139 202 130 210 Q120 214 110 210 Q101 202 99 181 Z"/>
-            </clipPath></defs>
-
-            <!-- losse pen: elke rand is een eigen streek die voorbij de hoek doorschiet -->
-            <path d="M64 21 Q120 9 176.5 16"/>
-            <path d="M172.5 13.5 Q169 26 163.5 39"/>
-            <path d="M168.5 35 Q120 43.5 70 32"/>
-            <path d="M75.5 37 Q70 25 65.5 16.5"/>
-            <path class="e61-b" d="M68.5 18 Q120 14 172 20.5"/>
-            <path class="e61-b" d="M169 18 Q166 27.5 162 35.5"/>
-            <path class="e61-b" d="M165 32 Q120 39 74.5 36"/>
-            <path class="e61-b" d="M72 31.5 Q69.5 24 67 19"/>
-
-            <path d="M97.5 28.5 Q95 42 92.5 57.5"/>
-            <path class="e61-b" d="M99.5 33 Q97.5 43 96 54"/>
-            <path d="M143 29 Q145.5 42 148 57"/>
-            <path class="e61-b" d="M141 34 Q143.5 44 145 53.5"/>
-
-            <path d="M87.5 45.5 Q77.5 80 82 100.5 Q86 112.5 96 118.5"/>
-            <path d="M152.5 46.5 Q162.5 80 158 100 Q154 113 144 119"/>
-            <path d="M79.5 52.5 Q120 43.5 160.5 53.5"/>
-            <path d="M88 112.5 Q120 124 152.5 111.5"/>
-            <path class="e61-b" d="M85 51 Q80.5 82 84 100 Q88 110 95 115"/>
-            <path class="e61-b" d="M155 52 Q159.5 82 156 99.5 Q152 110 145 115.5"/>
-            <path class="e61-b" d="M84 55.5 Q120 48.5 156.5 56"/>
-            <path class="e61-b" d="M91 110 Q120 119.5 149 109.5"/>
-
-            <path d="M129.5 78.5 Q131 91 118 93.5 Q105.5 93 105 81.5 Q105.5 70 118.5 70 Q128 70.5 129.5 78 Q130 82.5 128 88" opacity="0.62"/>
-            <path class="e61-b" d="M126.5 81.5 Q127 89.5 118.5 91 Q109.5 90.5 108.5 82 Q109 74.5 117.5 74 Q125 74.5 126.5 81" opacity="0.62"/>
-
-            <path d="M87 113.5 Q120 129.5 153 114"/>
-            <path d="M149.5 116.5 Q147 128 143 141.5"/>
-            <path d="M146.5 137 Q120 146 92.5 134.5"/>
-            <path d="M97 139.5 Q93.5 127 90 115"/>
-            <path class="e61-b" d="M92.5 118 Q120 126 148 117.5"/>
-            <path class="e61-b" d="M146 120 Q144 129 141.5 136.5"/>
-            <path class="e61-b" d="M143.5 134.5 Q120 141.5 97.5 133"/>
-            <path class="e61-b" d="M100 135 Q97 127 94.5 119.5"/>
-
-            <path d="M143.5 120.5 Q188 126 207.5 139 Q214.5 145 204.5 154.5" stroke-width="2.2"/>
-            <path class="e61-b" d="M150 127.5 Q184 132.5 201 142.5 Q207.5 147 202 150.5"/>
-
-            <path d="M111.5 137.5 Q108 148 104 158"/>
-            <path class="e61-b" d="M113.5 143 Q111 149 108.5 154.5"/>
-            <path d="M128.5 137.5 Q132 148 136 158"/>
-            <path class="e61-b" d="M126.5 143 Q129 149 131.5 154.5"/>
-
-            <g id="e61-lever">
-              <path d="M153.5 53 Q177 87 200.5 122.5" stroke-width="2.2"/>
-              <path class="e61-b" d="M160.5 60.5 Q179 89 194 115.5"/>
-              <path d="M207 120 Q208.5 129.5 199 131 Q189.5 130 189 122 Q189.5 114 198.5 113.5 Q206 114 207.5 120.5 Q208 123 206.5 126"/>
-            </g>
-
-            <g class="e61-stream">
-              <path d="M106 155 Q109 168 116 183"/>
-              <path d="M134 155 Q131 168 124 183"/>
-            </g>
-
-            <rect id="e61-fill" x="96" y="214" width="48" height="0" clip-path="url(#e61-cupclip)"/>
-            <rect id="e61-crema" x="96" y="214" width="48" height="0" clip-path="url(#e61-cupclip)"/>
-
-            <path d="M91 175.5 Q120 169.5 149 177"/>
-            <path d="M146 173.5 Q142.5 200 132 215"/>
-            <path d="M134.5 210 Q120 219.5 105.5 210"/>
-            <path d="M109 214 Q97.5 201 93.5 174.5"/>
-            <path class="e61-b" d="M97.5 180 Q120 176 143 181"/>
-            <path class="e61-b" d="M141.5 178 Q139.5 200 130 210.5"/>
-            <path class="e61-b" d="M131.5 208 Q120 214.5 108.5 208.5"/>
-            <path class="e61-b" d="M110.5 210 Q100.5 200 98 179"/>
-
-            <path d="M141 181.5 Q162.5 179 164 192.5 Q165 206.5 140.5 207"/>
-            <path class="e61-b" d="M144.5 187 Q157 185.5 158 192.5 Q158.5 200.5 146 202"/>
-
-            <path d="M77.5 216.5 Q120 229.5 162.5 216" opacity="0.8"/>
-            <path class="e61-b" d="M86 221.5 Q120 229.5 153 220" opacity="0.8"/>
-            <path d="M53 228.5 Q120 239 187 229" opacity="0.34"/>
-            <path class="e61-b" d="M62 232.5 Q120 240 178 232.5" opacity="0.34"/>
-          </svg>
+        <div class="e61-box" id="e61" onclick="e61Toggle()"></div>
+        <div class="coach-clock">
+          <span class="e61-time hand" id="e61-time">0:00</span><div class="e61-tgt" id="e61-tgt"></div>
         </div>
-        <div class="e61-row">
-          <div><span class="e61-time hand" id="e61-time" style="font-size:30px;white-space:nowrap">shot clock</span><div class="e61-tgt" id="e61-tgt"></div></div>
-          <button type="button" class="e61-btn" id="e61-btn" onclick="event.stopPropagation();e61Toggle()">open</button>
-        </div>
+        <div id="di-timeline"></div>
+        <button type="button" class="e61-btn coach-start" id="e61-btn" onclick="event.stopPropagation();e61Toggle()">start</button>
         <div class="set-d" style="margin-top:8px;font-size:14px">full screen: pre-infusion, rest and full pressure, with a tare box for your parts. Only full pressure counts for the target; the time is filled in below and stays editable.</div>
         <div id="voice-row" style="display:none;margin-top:8px">
           <div class="field-row voice-row">
@@ -356,18 +305,22 @@
         </div>
       </details>
 
-      <div class="di-card sketch soft">
-        <div class="di-lbl hand">your shot</div>
+      <details class="pcard sketch soft brew-section" id="di-log" open>
+        <summary class="pc-head"><span class="pc-n hand">how was it</span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
         <div class="field-row">
           <div class="field"><label>dose in (g)</label><input id="di-dose" type="number" inputmode="decimal" step="0.1"></div>
           <div class="field"><label>yield out (g)</label><input id="di-yield" type="number" inputmode="decimal" step="0.1"></div>
         </div>
         <div class="field-row">
-          <div class="field"><label>shot time (m:ss)</label><input id="di-time" placeholder="0:28" inputmode="numeric" oninput="formatTime(this);diAdvice()" onblur="normalizeTime(this);diAdvice()"></div>
+          <div class="field"><label>shot time (m:ss)</label><input id="di-time" placeholder="0:28" inputmode="numeric" oninput="formatTime(this);diAdvice();renderDiClock()" onblur="normalizeTime(this);diAdvice();renderDiClock()"></div>
           <div class="field"><label>grind used</label><input id="di-grind" placeholder="e.g. 7 or -0,5" oninput="diAdvice()"></div>
         </div>
         <div class="di-advice" id="di-advice"></div>
-      </div>
+        <div class="field"><label for="di-taste">taste notes</label><textarea id="di-taste" rows="2" maxlength="1000" placeholder="e.g. sharp first sip, dry finish"></textarea></div>
+        <div data-brew-feedback="di"></div>
+        </div>
+      </details>
 
       <button class="shelf-do" id="di-latteart-link" onclick="go('gallery')" style="display:none">
         <svg viewBox="0 0 24 24" class="acic"><path d="M4.4 5.8 Q12 5.2 19.8 5.6 M19.5 5.1 Q20.1 12 19.6 18.9 M19.9 18.5 Q12 19.1 4.2 18.6 M4.6 19 Q4 12 4.4 5.2"/><path d="M7.7 14.2 Q10 10.4 12.1 12.6 Q14.5 8.9 16.8 13.2" opacity="0.8"/><path d="M10.3 8.7 Q10.7 10.4 9 10.5 Q7.5 10.4 7.7 8.9 Q8 7.5 9.6 7.7 Q10.3 7.9 10.6 8.4" opacity="0.6"/></svg>
@@ -1022,6 +975,7 @@
 <script src="app/02-opslag.js"></script>
 <script src="app/03-navigatie-home.js"></script>
 <script src="app/04-brew-formulier.js"></script>
+<script src="app/04-brew-ai.js"></script>
 <script src="app/04-gietcoach.js"></script>
 <script src="app/04-aeropress.js"></script>
 <script src="app/04-surprise.js"></script>

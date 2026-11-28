@@ -25,18 +25,19 @@ const SC_PRE_STANDAARD={on:true,s:5,rust:3};
 
 // het recept waar de shot clock op het dial-in-scherm uit leest (of null)
 function scReceptNu(){
-  const r=recipeById((state.lastRecipe||{})[formMethod]);
+  const r=formRecipeSnapshot?.mid===formMethod&&formRecipeSnapshot.pre?formRecipeSnapshot:recipeById(state.lastRecipe?.[formMethod]);
   return (r&&recipeFam(r)==='espresso')?r:null;
 }
 // pre-infusie van een recept: eigen instelling, anders die van het recept
 function scPreVan(r){
   const key=r?r.id:'target';
-  const eigen=(state.recipePre||{})[key];
+  const eigen=r&&!r.id?null:state.recipePre?.[key];
   const basis=(r&&r.pre)||SC_PRE_STANDAARD;
   const p=Object.assign({},basis,eigen&&typeof eigen==='object'?eigen:{});
   return {on:!!p.on, s:Math.max(1,Math.min(15,Math.round(+p.s||5))), rust:Math.max(0,Math.min(10,Math.round(+p.rust||0)))};
 }
 function scPreZet(r,p){
+  if(r&&!r.id){r.pre=p;return;}
   if(!state.recipePre||typeof state.recipePre!=='object')state.recipePre={};
   state.recipePre[r?r.id:'target']={on:!!p.on,s:p.s,rust:p.rust};
   save();
@@ -120,8 +121,8 @@ function receptInfo(){
   const F=parseTimeSec(t.time)||(r&&parseTimeSec(r.tijd))||28;
   return {r,naam:r?r.naam:'your target',dose,Y,F,pre:scPreVan(r)};
 }
-function plan(){
-  const p0=R||receptInfo(),on=p0.pre.on,P=on?p0.pre.s:0,Rr=on?p0.pre.rust:0,fs=P+Rr;
+function plan(p0=R||receptInfo()){
+  const on=p0.pre.on,P=on?p0.pre.s:0,Rr=on?p0.pre.rust:0,fs=P+Rr;
   const Y=p0.Y, F=p0.F;                       // doel: seconden onder volle druk
   const Tc=fs+F;                               // geschat moment van het doelgewicht, vanaf de hendel
   const ts=on?fs+1.5:5.5;                      // eerste straal: natte puck snel, droge puck traag
@@ -477,9 +478,11 @@ function scUse(){
     total:Math.round(sc.stopT*10)/10,
     drop:sc.drop!=null?Math.round(sc.drop*10)/10:null,
     yieldEstimated:sc.yOut==null};
-  try{renderPrep();diAdvice();}catch(e){}
+  try{renderPrep();diAdvice();renderDiClock();}catch(e){}
   const tekst=mssR(tijd)+(p.on&&sc.stopT>p.fs?' full pressure (total '+mssR(sc.stopT)+')':'')+
     (sc.yOut!=null?' and '+sc.yOut+' g':'')+' filled in — still editable';
+  const log=document.getElementById('di-log');if(log)log.open=true;
+  copyCoachDrawing($('svg'),document.getElementById('e61'));
   sluit();
   toast(tekst);
 }
@@ -680,7 +683,12 @@ function sluit(){
   const e=document.getElementById('shotclock'); if(e)e.hidden=true;
   document.body.classList.remove('gc-open');
 }
-return {openen,sluit,isOpen:()=>sc.open,loopt:()=>sc.open&&sc.stand==='run',snelheid:n=>{sc.speed=n>1?n:1;},
+function poster(target){
+  const template=document.createElement('template');
+  template.innerHTML=SC_TEKENING;
+  copyCoachDrawing(template.content.firstElementChild,target);
+}
+return {openen,sluit,poster,preview:()=>plan(receptInfo()),isOpen:()=>sc.open,loopt:()=>sc.open&&sc.stand==='run',snelheid:n=>{sc.speed=n>1?n:1;},
   stand:()=>{const p=plan();return {stand:sc.stand,t:sc.t,stopT:sc.stopT,drop:sc.drop,yOut:sc.yOut,dose:sc.dose,
     fase:sc.stand==='run'?p.ph[phaseAt(sc.t,p)].id:null,plan:{on:p.on,P:p.P,R:p.R,fs:p.fs,Y:p.Y,F:p.F,Tc:p.Tc,lo:p.lo,hi:p.hi,dose:p.dose},
     tare:{som:partsSum(),aim:aimG(),echt:realDose()}};},

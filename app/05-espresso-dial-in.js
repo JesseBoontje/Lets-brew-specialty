@@ -4,13 +4,14 @@ function beginBrew(methodId,beanId=null,replace=false){
   formRecipeSnapshot=null;pendingRecipe=null;
   const mid=methodId||(state.methods.filter(m=>m.on)[0]?.id);
   if(methodFamily(mid)==='espresso'&&!compactBrewMethod(mid)){
-    pourStop(true);
+    pourStop(true);resetCompactClock();
     pendingTarget=null;formBean=beanId;formPrep={};
     openDialIn(mid,{replace});
   }else openForm(mid,beanId,replace);
 }
 function openDialIn(methodId,{replace=false,title=''}={}){
   editingId=null;
+  resetBrewPlan(formRecipeSnapshot?.brewGoal);
   const valid=methodId&&state.methods.find(m=>m.id===methodId&&methodFamily(m)==='espresso');
   formMethod=valid?methodId:(state.methods.filter(m=>m.on&&methodFamily(m)==='espresso'&&!compactBrewMethod(m.id))[0]?.id||'espresso');
   setVal('di-title',title);
@@ -20,6 +21,8 @@ function openDialIn(methodId,{replace=false,title=''}={}){
   // geen doel meegekregen? val terug op het recept dat je hier het laatst koos
   const bewaard=(state.lastRecipe||{})[formMethod];
   const rec=recipeById(bewaard);
+  const recipe=formRecipeSnapshot||rec||ESPRESSO_RECIPES[0];
+  setVal('di-plan',(recipe?.stappen||[]).map(step=>pourFmt(step.t)+' '+step.d).join('\n'));
   if(!pendingTarget&&rec&&recipeFam(rec)==='espresso'){
     pendingTarget={dose:String(rec.dose),yield:String(Math.round(rec.dose*rec.ratio)),
       time:rec.tijd||'',grind:rec.stand||''};
@@ -31,7 +34,7 @@ function openDialIn(methodId,{replace=false,title=''}={}){
     const last=laatsteBrewVoor(formMethod,formBean);
     if(last){setVal('di-dose',last.dose||'');setVal('di-yield',last.yield||'');if(last.grind)setVal('di-grind',last.grind);}
   }
-  e61Reset();
+  e61Reset();shot.poster(document.getElementById('e61'));
   if(typeof scVulPrep==='function')scVulPrep(false);   // pre-infusie uit het recept in de puck-prep
   renderDialIn();go('dialin',false,replace);
   showSelectedBrewMethod('di-methods');
@@ -68,6 +71,16 @@ function renderDiClock(){
     const pre=(typeof scPreVan==='function')?scPreVan(typeof scReceptNu==='function'?scReceptNu():null):null;
     tgt.textContent='full '+(t.time||'0:28')+(pre?(pre.on?' · pre '+pre.s+' s · rest '+pre.rust+' s':' · no pre-infusion'):'');
   }
+  const shotPlan=shot.preview();
+  const recipe=espressoBrewPlan();
+  const steps=recipe?.stappen?.length?recipe.stappen:shotPlan.ph.map(phase=>({
+    t:phase.a,k:phase.id,label:({pre:'pre-infusion',rest:'rest',full:'full pressure',stop:'lever down'})[phase.id],
+    d:phase.id==='stop'?'Target '+shotPlan.Y+' g in the cup.':''
+  }));
+  const elapsed=parseTimeSec(document.getElementById('di-time').value)||0;
+  const finished=!!diShot&&elapsed>0;
+  document.getElementById('e61-time').textContent=pourFmt(elapsed);
+  renderCoachTimeline('di-timeline',steps,elapsed,Math.max(0,steps.findLastIndex(step=>step.t<=elapsed)),finished,shotPlan.Tc);
   const vr=document.getElementById('voice-row');
   if(vr)vr.style.display=featOn('voice')?'block':'none';
 }
@@ -252,7 +265,7 @@ function diAdvice(){
   }
   el.innerHTML=html;el.style.display=html?'block':'none';
 }
-async function saveDialInBrew(next){
+async function saveDialInBrew(next,stay=false){
   if(!beanById(formBean)){vraagBoon('di-beans');return;}
   const dose=parseFloat(document.getElementById('di-dose').value)||null;
   const yld=parseFloat(document.getElementById('di-yield').value)||null;
@@ -264,11 +277,11 @@ async function saveDialInBrew(next){
     dose,yield:yld,ratio:(dose&&yld)?+(yld/dose).toFixed(1):null,
     time:document.getElementById('di-time').value.trim(),
     temp:(formPrep.temp&&formPrep.temp.val)?(parseFloat(formPrep.temp.val)||null):null,
-    score:0,notes:'',grind:usedGrind||t.grind||'',
+    score:0,notes:brewPlanValue('di-taste'),brewGoal:currentBrewGoal(),grind:usedGrind||t.grind||'',
     beanId:formBean,beans:(beanById(formBean)?.name)||'',
     tags:[],custom:[],guide:(rec.guide||''),target:pendingTarget||null,
     prep:Object.keys(prep).length?prep:null,shot:diShot||null,ts:Date.now()};
-  BrewModel.attachBrew(state,b,formRecipeSnapshot||recipeById((state.lastRecipe||{})[formMethod]));
+  BrewModel.attachBrew(state,b,espressoBrewPlan()||recipeById(state.lastRecipe?.[formMethod]));
   state.brews.push(b);
   // journey-log: elke poging apart bewaren (het brew-record blijft er één)
   if(!state.dialLog)state.dialLog={};
@@ -286,6 +299,7 @@ async function saveDialInBrew(next){
     }
   }
   save();
+  if(stay)return b;
   // Paid AI advice is requested explicitly through the coffee coach.
   if(next){
     const bean=beanById(b.beanId);
@@ -293,6 +307,7 @@ async function saveDialInBrew(next){
     // het DOEL blijft het doel (yield/tijd niet overschrijven met je gemeten waarden); alleen de maalstand wordt bijgesteld
     pendingTarget={dose:t.dose||(dose?String(dose):''),yield:t.yield||'',time:t.time||'',grind:newGrind};
     openDialIn(b.method,{title:b.title});
+    setVal('di-brew-goal',b.brewGoal);
     // als de AI net een maaltip gaf, laat die toast staan (met reden); anders eigen bericht
     const gotAiTip=bean&&bean.dialIn&&bean.dialIn.method===b.method&&aiReady();
     if(!gotAiTip)toast('attempt saved — adjust the grind and try again');
@@ -348,7 +363,7 @@ function vraagBoon(elId){
     try{el.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
     el.classList.remove('needs-pick');void el.offsetWidth;el.classList.add('needs-pick');}
 }
-function saveBrew(){
+function saveBrew(stay=false){
   // nieuwe brews altijd met boon; een oude brew zonder boon mag je wel bewerken
   if(!beanById(formBean)&&!(editingId&&!beanById(state.brews.find(x=>x.id===editingId)?.beanId))){vraagBoon('form-beans');return;}
   const scheduleActive=pc.mid===formMethod&&document.getElementById('pc-stack').style.display!=='none';
@@ -364,6 +379,7 @@ function saveBrew(){
     temp:parseFloat(document.getElementById('f-temp').value)||null,
     score:parseFloat(document.getElementById('f-score').value)||0,
     notes:document.getElementById('f-notes').value.trim(),
+    brewGoal:currentBrewGoal(),
     grind:document.getElementById('f-grind').value.trim(),
     bloom:(function(){const g=document.getElementById('f-bloom-g').value.trim();const s=document.getElementById('f-bloom-s').value.trim();return (g||s)?{g,s}:null;})(),
     draw:document.getElementById('f-draw').value.trim(),
@@ -392,12 +408,14 @@ function saveBrew(){
   const recipe=scheduleActive?pourBrewSnapshot():compactBrewMethod(formMethod)?compactBrewRecipe():
     formRecipeSnapshot||recipeById(state.lastRecipe?.[formMethod]);
   if(!previous&&compactBrewMethod(formMethod))b.outputMeaning='water_used';
-  if(previous&&scheduleActive&&pc.draft&&!recipe){b.recipeId=null;b.recipeSnapshot=null;}
-  BrewModel.attachBrew(state,b,previous&&!(scheduleActive&&pc.draft)?null:recipe);
+  const changedPlan=scheduleActive&&pc.draft||compactBrewMethod(formMethod)&&formRecipeSnapshot?.id===null;
+  if(previous&&changedPlan&&!recipe){b.recipeId=null;b.recipeSnapshot=null;}
+  BrewModel.attachBrew(state,b,previous&&!changedPlan?null:recipe);
   if(editingId){const i=state.brews.findIndex(x=>x.id===editingId);state.brews[i]=b;}
   else state.brews.push(b);
   save();toast(editingId?'✓ brew updated':'✓ brew saved');
   pendingTarget=null;
+  if(stay)return b;
   // op de achtergrond: leer van deze poging en bereken de volgende maalstand
   // AI advice is requested explicitly in the coffee coach, never billed by saving.
   go('brews');

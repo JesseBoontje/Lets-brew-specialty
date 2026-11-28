@@ -870,7 +870,7 @@ function lbBrew(x){
     dose:x.dose==null?null:x.dose,yield:x.yield==null?null:x.yield,
     ratio:x.ratio==null?null:x.ratio,time:x.time||null,timeSec:parseTimeSec(x.time),
     grind:x.grind||null,temp:x.temp==null?null:x.temp,
-    score:x.score==null?null:x.score,tags:asArr(x.tags).slice(),notes:x.notes||null,
+    score:x.score==null?null:x.score,tags:asArr(x.tags).slice(),notes:x.notes||null,brewGoal:x.brewGoal||null,
     kind:x.kind||(x.dialIn?'dial-in':'brew'),recipeId:x.recipeId||null,recipeSnapshot:x.recipeSnapshot?lbKopie(x.recipeSnapshot):null,beanSnapshot:x.beanSnapshot?lbKopie(x.beanSnapshot):null,isDialIn:isDialInBrew(x),target:x.target?lbKopie(x.target):null,shot:x.shot?lbKopie(x.shot):null};
 }
 function lbRecipe(r){

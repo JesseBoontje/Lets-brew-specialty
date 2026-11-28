@@ -153,3 +153,72 @@ test('Espresso and filter put the bean chooser inside the bean card below the me
  await page.locator('#pcard-bean summary').tap();
  await expect(page.locator('#form-beans .sel')).toBeVisible();
 });
+
+test('online recipes require real search metadata and apply only when approved',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  localStorage.setItem('scc_ai_on','1');setAiProv('anthropic');
+  document.getElementById('ai-key').value='sk-ant-synthetic-schedule-key';saveKey();
+  const original=window.fetch;
+  window.fakeRecipeSource=false;
+  window.fetch=async(url,options)=>{
+   if(!String(url).includes('api.anthropic.com'))return original(url,options);
+   window.webBrewRequest=JSON.parse(options.body);
+   return Response.json({stop_reason:'end_turn',content:[
+    {type:'web_search_tool_result',content:[{type:'web_search_result',url:'https://example.org/aero',title:'Published AeroPress recipe'}]},
+    {type:'text',text:JSON.stringify({name:'Web AeroPress',source:window.fakeRecipeSource?'https://example.org/invented':'https://example.org/aero',
+     dose:15,output:220,temp:90,steps:[{t:0,k:'giet',g:220,d:'Giet het water op'},{t:75,k:'pers',d:'Druk rustig'}]})}
+   ]});
+  };
+  openForm('aeropress',state.beans[0].id);
+ });
+ await page.locator('#pcard-recipe .pc-head').tap();
+ await page.locator('#pc-brew-goal').fill('Private taste goal');
+ await page.getByRole('button',{name:'Find a new recipe online'}).tap();
+ const web=page.locator('#pc-web-proposal');
+ await expect(web.getByRole('link')).toHaveAttribute('href','https://example.org/aero');
+ expect(await page.evaluate(()=>webBrewRequest.tools[0].type)).toBe('web_search_20250305');
+ expect(await page.evaluate(()=>JSON.stringify(webBrewRequest))).not.toContain('Private taste goal');
+ await expect(page.locator('#f-yield')).not.toHaveValue('220');
+ await web.getByRole('button',{name:'Use this schedule'}).tap();
+ await expect(page.locator('#f-yield')).toHaveValue('220');
+ await expect(page.locator('#pc-plan-source a')).toHaveText('Published AeroPress recipe');
+ await expect(page.locator('#pc-timeline .coach-current')).toContainText('Giet het water op');
+ await expect(page.locator('#pc-art #inline-ap-tek')).toBeVisible();
+ await page.evaluate(()=>{window.fakeRecipeSource=true;});
+ await page.getByRole('button',{name:'Find a new recipe online'}).tap();
+ await expect(web).toContainText('No published recipe with a verified search source');
+ await expect(page.locator('#f-yield')).toHaveValue('220');
+});
+
+test('espresso feedback saves the measured brew and applies proposed targets to a fresh draft',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  localStorage.setItem('scc_ai_on','1');setAiProv('openai');
+  document.getElementById('ai-key').value='sk-synthetic-schedule-key';saveKey();
+  const original=window.fetch;
+  window.fetch=async(url,options)=>{
+   if(!String(url).includes('api.openai.com'))return original(url,options);
+   window.nextBrewRequest=JSON.parse(options.body);
+   return Response.json({choices:[{message:{content:JSON.stringify({name:'Sweeter shot',reason:'Maal iets fijner.',
+    dose:18,output:38,temp:93,grind:'iets fijner',shotTime:31,steps:[{t:0,k:'shot',d:'Start de extractie'},{t:31,k:'stop',d:'Stop de shot'}]})}}]});
+  };
+  beginBrew('espresso',state.beans[0].id);
+ });
+ await page.locator('#di-idea-card > summary').tap();
+ await page.locator('#di-brew-goal').fill('Sweeter');
+ await page.locator('#di-time').fill('024');
+ await page.locator('#di-yield').fill('38');
+ await page.locator('#di-taste').fill('Sour and thin');
+ await page.getByRole('button',{name:'Adjust next brew with AI'}).tap();
+ const result=page.locator('#di-next-proposal');
+ await expect(result).toContainText('Maal iets fijner.');
+ expect(await page.evaluate(()=>JSON.stringify(nextBrewRequest))).toContain('Sour and thin');
+ await result.getByRole('button',{name:'Save brew and use for next'}).tap();
+ await expect(page.locator('#di-time')).toHaveValue('');
+ await expect(page.locator('#di-target-time')).toHaveValue('0:31');
+ await expect(page.locator('#di-brew-goal')).toHaveValue('Sweeter');
+ await expect(page.locator('#di-timeline')).toContainText('Start de extractie');
+ expect(await page.evaluate(()=>Object.fromEntries(['time','yield','notes','brewGoal'].map(key=>[key,state.brews.at(-1)[key]]))))
+   .toEqual({time:'0:24',yield:38,notes:'Sour and thin',brewGoal:'Sweeter'});
+});
