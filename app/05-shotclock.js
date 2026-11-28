@@ -469,7 +469,7 @@ function scUse(){
   const p=plan(), tijd=shotTime(p);
   const inp=document.getElementById('di-time');
   if(inp){inp.value=mssR(tijd);normalizeTime(inp);}
-  if(sc.yOut!=null)setVal('di-yield',sc.yOut);
+  if(sc.yOut!=null){setVal('di-yield',sc.yOut);diYieldMeasured=true;}
   if(sc.dose!=null)setVal('di-dose',sc.dose.toFixed(1));
   if((state.prepItems||[]).some(x=>x.id==='preinf'))
     formPrep.preinf=p.on?{on:true,val:String(p.P)}:{on:false,val:''};

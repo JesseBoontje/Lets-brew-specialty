@@ -273,6 +273,7 @@
           <details class="brew-gear-options">
             <summary>Puck prep &amp; machine settings</summary>
             <div class="fx-note" id="di-gear" hidden></div>
+            <div class="field" id="di-grinder-field" hidden><label for="di-grinder">grinder for this shot</label><select id="di-grinder" onchange="diGrinder=this.value;renderDiBeans();renderDiGoal();diAdvice()"></select></div>
             <div id="di-prep-list"></div>
             <button type="button" class="profile-btn" onclick="addPrepItem()">＋ own step</button>
           </details>
@@ -309,8 +310,8 @@
         <summary class="pc-head"><span class="pc-n hand">how was it</span><span class="pc-arr">&rsaquo;</span></summary>
         <div class="pc-body">
         <div class="field-row">
-          <div class="field"><label>dose in (g)</label><input id="di-dose" type="number" inputmode="decimal" step="0.1"></div>
-          <div class="field"><label>yield out (g)</label><input id="di-yield" type="number" inputmode="decimal" step="0.1"></div>
+          <div class="field"><label>dose in (g)</label><input id="di-dose" oninput="diAdvice()" type="number" inputmode="decimal" step="0.1"></div>
+          <div class="field"><label>yield out (g)</label><input id="di-yield" oninput="diYieldMeasured=!!this.value;diAdvice()" type="number" inputmode="decimal" step="0.1"></div>
         </div>
         <div class="field-row">
           <div class="field"><label>shot time (m:ss)</label><input id="di-time" placeholder="0:28" inputmode="numeric" oninput="formatTime(this);diAdvice();renderDiClock()" onblur="normalizeTime(this);diAdvice();renderDiClock()"></div>

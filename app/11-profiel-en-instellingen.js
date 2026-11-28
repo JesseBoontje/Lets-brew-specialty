@@ -283,6 +283,30 @@ function gearLabel(g){
     return g.name+' (grind range '+g.grindMin+'–'+g.grindMax+')';
   return g.name;
 }
+function saveGrinderScale(id,field,value){
+  const grinder=state.gear.find(item=>item.id===id&&item.kind==='grinder');
+  if(!grinder)return;
+  if(field==='direction')grinder.grindDirection=['coarser','finer'].includes(value)?value:null;
+  else if(field==='step')grinder.grindStep=Number(value)>0?Number(value):null;
+  save();
+}
+function grinderScaleHTML(grinder){
+  const id=jsArg(grinder.id),direction=grinder.grindDirection;
+  const name=esc(grinder.name);
+  return `<details class="grinder-scale"><summary>grind scale</summary>
+    <label>Higher numbers
+      <select aria-label="${name}: higher numbers" onchange="saveGrinderScale(${id},'direction',this.value)">
+        <option value="">Unknown</option>
+        <option value="coarser" ${direction==='coarser'?'selected':''}>Grind coarser</option>
+        <option value="finer" ${direction==='finer'?'selected':''}>Grind finer</option>
+      </select>
+    </label>
+    <label>One step
+      <input aria-label="${name}: one step" type="number" min="0.001" step="any" inputmode="decimal"
+        value="${esc(grinder.grindStep||'')}" placeholder="e.g. 1 click" onchange="saveGrinderScale(${id},'step',this.value)">
+    </label>
+  </details>`;
+}
 function renderGear(){
   renderGearCatPick();
   if(typeof renderTareGear==='function')renderTareGear();   // tarra-gewichten voor de shot clock
@@ -300,6 +324,7 @@ function renderGear(){
         return '<span class="gear-chip">'+esc(gearLabel(it))+
           (kindLbl?'<span class="gc-kind">'+esc(kindLbl)+'</span>':'')+
           (bij.length?'<span class="gc-bij">'+esc(bij.join(', '))+'</span>':'')+
+          (it.kind==='grinder'?grinderScaleHTML(it):'')+
           '<button onclick="delGear(\''+it.id+'\')" aria-label="delete">×</button></span>';
       }).join('')+'</div>';
   });
@@ -900,7 +925,7 @@ function lbGraph(){
     recipes:(state.recipes||[]).concat(ALLE_RECEPTEN()).map(lbRecipe),
     dialLog:lbDialLog(),
     gear:(state.gear||[]).map(g=>({id:g.id,name:g.name||'',category:g.category||null,kind:g.kind||null,
-      grindMin:g.grindMin==null?null:g.grindMin,grindMax:g.grindMax==null?null:g.grindMax}))
+      grindMin:g.grindMin==null?null:g.grindMin,grindMax:g.grindMax==null?null:g.grindMax,grindDirection:g.grindDirection||null,grindStep:g.grindStep||null}))
   };
 }
 /* De leeskant voor andere software op dit toestel. Alleen lezen, en alles komt er

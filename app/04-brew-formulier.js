@@ -89,7 +89,7 @@ function renderDialInHint(){
   }
   // opgeslagen AI-advies van de vorige poging(en)
   const bean=beanById(formBean);
-  if(bean&&bean.dialIn&&bean.dialIn.method===formMethod&&bean.dialIn.grind){
+  if(matchingDialAdvice(bean,formMethod)?.grind){
     html+='<div class="di-tip">✦ AI tip: try grind '+esc(bean.dialIn.grind)+(bean.dialIn.reason?' — '+esc(bean.dialIn.reason):'')+'</div>';
   }
   el.innerHTML=html;el.style.display=html?'block':'none';
@@ -97,7 +97,9 @@ function renderDialInHint(){
 // leer op de achtergrond van alle pogingen van deze boon en bereken de volgende maalstand
 async function updateDialIn(beanId,method){
   const bean=beanById(beanId);if(!bean)return;
-  const attempts=state.brews.filter(b=>b.beanId===beanId&&b.method===method&&(b.time||b.grind))
+  const knownGrinder=knownBrewGrinder(method);
+  if(!knownGrinder)return;
+  const attempts=state.brews.filter(b=>b.grinder===knownGrinder&&b.beanId===beanId&&b.method===method&&(b.time||b.grind))
     .sort((a,b)=>a.ts-b.ts);
   if(!attempts.length||!aiReady())return;   // zonder AI: gewoon opgeslagen, geen berekening
   try{
@@ -147,7 +149,7 @@ async function updateDialIn(beanId,method){
     const txt=await askAI([{role:"user",content:prompt}],250,'brew');
     const d=extractJSON(txt);
     if(d&&d.grind){
-      bean.dialIn={method,grind:conciseGrind(d.grind),reason:(d.reason||'').trim(),ts:Date.now()};
+      bean.dialIn={method,grinder:knownGrinder,grind:conciseGrind(d.grind),reason:(d.reason||'').trim(),ts:Date.now()};
       save();
       toast('✦ AI grind tip: next time grind '+bean.dialIn.grind+(bean.dialIn.reason?' — '+bean.dialIn.reason:''));
     }
@@ -932,7 +934,7 @@ async function requestRecipeSchedule({mid,houding,bean,dose,water,molen,goal}){
             'vluchtige smaken, maar je hebt de weektijd minder in de hand en onderextractie ligt op de '+
             'loer. Houd het daarom kort en werk liever met een iets fijnere maling dan met lang wachten. '+
             'Gebruik GEEN keer-stap.')):'');
-    const d=extractJSON(await askAI([{role:'user',content:prompt}],1400,'brew'));
+    const d=extractJSON(await askAI([{role:'user',content:prompt}],1400,'brew-schedule',undefined,{scope:{beanId:bean?.id,methodId:mid}}));
     if(!Array.isArray(d?.stappen)||!d.stappen.length||d.stappen.length>24)throw new Error('No usable schedule');
     const kinds=recSoorten(mid);
     const steps=d.stappen.map(step=>{
@@ -1257,7 +1259,7 @@ function pourVulUitRecept(overschrijf){
   // wat de app voor deze boon heeft geleerd gaat voor de maalstand uit het
   // recept: die is op jouw molen gemeten
   const bean=beanById(formBean);
-  const geleerd=(bean&&bean.dialIn&&bean.dialIn.method===pc.mid&&bean.dialIn.grind)?bean.dialIn.grind:null;
+  const geleerd=matchingDialAdvice(bean,pc.mid)?.grind;
   const stand=geleerd||r.stand;
   if(stand&&(overschrijf||leeg('f-grind')))setVal('f-grind',stand);
   // de molen waarop het recept geschreven is, als je er nog geen koos

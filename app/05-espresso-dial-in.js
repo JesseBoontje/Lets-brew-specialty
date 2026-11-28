@@ -1,3 +1,4 @@
+let diGrinder='';
 /* ---------------- espresso dial-in (apart scherm) ---------------- */
 // kies waar een nieuwe brew begint: espresso -> dial-in-scherm, anders formulier
 function beginBrew(methodId,beanId=null,replace=false){
@@ -14,6 +15,9 @@ function openDialIn(methodId,{replace=false,title=''}={}){
   resetBrewPlan(formRecipeSnapshot?.brewGoal);
   const valid=methodId&&state.methods.find(m=>m.id===methodId&&methodFamily(m)==='espresso');
   formMethod=valid?methodId:(state.methods.filter(m=>m.on&&methodFamily(m)==='espresso'&&!compactBrewMethod(m.id))[0]?.id||'espresso');
+  const grinders=gearVoor(formMethod).filter(g=>g.kind==='grinder');
+  const previous=laatsteBrewVoor(formMethod,formBean)?.grinder;
+  diGrinder=grinders.find(g=>g.name===previous)?.name||'';
   setVal('di-title',title);
   document.getElementById('di-bean-card').open=!beanById(formBean);
   document.getElementById('di-idea-card').open=false;
@@ -44,6 +48,11 @@ function renderDialIn(){renderBrewMethods('di-methods');renderDiBeans();renderDi
   const names=gearVoor(formMethod).filter(g=>g.kind==='brewer'||g.kind==='grinder').map(g=>g.name).filter(Boolean);
   gear.hidden=!names.length;
   gear.textContent=names.join(' · ');
+  const grinders=gearVoor(formMethod).filter(g=>g.kind==='grinder'&&g.name);
+  document.getElementById('di-grinder-field').hidden=grinders.length<2;
+  const list=document.getElementById('di-grinder');
+  list.replaceChildren(new Option('Select grinder',''),...grinders.map(g=>new Option(g.name,g.name)));
+  list.value=diGrinder;
   const laLink=document.getElementById('di-latteart-link');
   if(laLink)laLink.style.display=featOn('latteart')?'flex':'none';
 }
@@ -60,7 +69,7 @@ function renderStartHint(elId){
 /* --- E61 shot clock: de kaart op het dial-in-scherm opent het volledige
    scherm (app/05-shotclock.js). De kaart zelf toont het doel en of
    pre-infusie aanstaat; de tekening blijft stil.                        */
-let diShot=null;   // fasen van de laatste shot uit de shot clock, gaat mee in de brew
+let diShot=null,diYieldMeasured=false;   // fasen van de laatste shot uit de shot clock, gaat mee in de brew
 function e61Fmt(sec){const m=Math.floor(sec/60),ss=Math.floor(sec%60);return m+':'+String(ss).padStart(2,'0');}
 function renderDiClock(){
   const card=document.getElementById('di-clock-card');if(!card)return;
@@ -84,7 +93,7 @@ function renderDiClock(){
   const vr=document.getElementById('voice-row');
   if(vr)vr.style.display=featOn('voice')?'block':'none';
 }
-function e61Reset(){diShot=null;}
+function e61Reset(){diShot=null;diYieldMeasured=false;}
 function e61Toggle(){
   if(!featOn('shotclock'))return;
   shot.openen();
@@ -198,7 +207,7 @@ function renderDiGoal(){
   const el=document.getElementById('di-goal');if(!el)return;
   const t=pendingTarget||{};
   const bean=beanById(formBean);
-  const aiGrind=(bean&&bean.dialIn&&bean.dialIn.method===formMethod)?bean.dialIn.grind:'';
+  const aiGrind=matchingDialAdvice(bean,formMethod)?.grind||'';
   const shownGrind=t.grind||aiGrind||'';
   const isAI=aiGrind&&shownGrind===aiGrind;
   el.innerHTML=`<div class="di-t"><span><svg class="acic" viewBox="0 0 24 24" style="width:19px;height:19px;vertical-align:-3px"><path d="M18.4 9.4 Q21.4 14.4 17.2 18.5 Q12.5 21.3 7.5 18.6 Q3.3 15.3 4.6 10.1 Q6.6 4.9 12.1 3.8 Q16.5 3.9 19 8.3"/><path d="M15 9.3 Q17.2 12.4 14.6 15.2 Q11.5 17 8.8 14.8 Q6.9 12.1 9 9.5 Q11.5 7.2 14.5 8.6"/><path d="M12.9 11.2 Q13.7 12.6 12.2 13.3 Q10.8 13.1 10.9 11.6 Q11.4 10.8 12.6 11.1"/></svg> target</span><span id="di-target-ratio"></span></div>
@@ -235,32 +244,24 @@ function diAdvice(){
   const t=pendingTarget||{};
   const aT=parseTimeSec(document.getElementById('di-time')?.value);
   const aY=parseFloat(document.getElementById('di-yield')?.value)||null;
-  const tT=parseTimeSec(t.time)||28;
-  const tY=parseFloat(t.yield)||36;
-  const grinder=gearVoor(formMethod).filter(g=>g.kind==='grinder'&&g.name).map(gearLabel)[0];
   const bean=beanById(formBean);
   const clock='<svg class="acic" viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px"><path d="M18.3 9.6 Q21 14.3 17 18.3 Q12.4 21 7.6 18.4 Q3.6 15.2 4.8 10.2 Q6.8 5.2 12 4.1 Q16.3 4.2 18.8 8.5"/><path d="M12 6.9 Q12.2 9.6 12.1 12.3 Q13.8 13.2 15.7 14.3"/></svg> ';
-  const shot=document.getElementById('di-time')?.value||'';
   let html='';
-  if(aT&&aY){
-    // vergelijk de doorloopsnelheid (g/s), niet alleen de tijd — zo weet je of hij te snel of te traag liep
-    const f=aY/aT, ft=tY/tT;
-    let dir;
-    if(f<ft*0.85)dir='slow — only '+aY+'g out in '+shot+' (target '+tY+'g) → grind coarser';
-    else if(f>ft*1.15)dir='fast — '+aY+'g out in '+shot+' (target '+tY+'g) → grind finer';
-    else dir='on target ✓';
-    html+=clock+dir+((grinder&&!/on target/.test(dir))?' on your '+esc(grinder):'');
-  }else if(aT){
-    const diff=aT-tT, tol=3;
-    let dir=diff>tol?'slower than target → grind coarser':diff<-tol?'faster than target → grind finer':'on target so far ✓';
-    html+=clock+esc(shot)+' vs target '+esc(t.time||('0:'+String(tT).padStart(2,'0')))+' → '+dir+' (also enter yield for a better read)';
+  const feedback=brewPlanFeedback('di');
+  const diagnosis=espressoGrindDiagnosis(feedback,t);
+  if(diagnosis){
+    const next=nextGrindSetting(knownBrewGrinder(formMethod),feedback.grind,diagnosis.direction);
+    html=clock+esc(diagnosis.reason)+(next?' <b>'+esc(next)+'</b>':'');
+  }else if(aT&&feedback.stoppedEarly){
+    html=clock+'Shot stopped before full pressure. Repeat before adjusting the grinder.';
+  }else if(aT&&(!diYieldMeasured||!aY)){
+    html=clock+'Enter the measured cup weight to compare flow.';
+  }else if(aT&&Number(feedback.dose)>0&&Math.abs(Number(feedback.dose)-(Number(t.dose)||18))>Math.max(0.5,(Number(t.dose)||18)*0.05)){
+    html=clock+'The dose differed from the target. Repeat at the target dose before adjusting the grinder.';
+  }else if(aT&&aY&&diYieldMeasured){
+    html=clock+'Measured flow is on target. Taste before changing the grind.';
   }
-  const fr=beanFreshness(bean),hint=fr?freshGrindHint(fr.days):null;
-  if(hint&&hint.dir!=='stable'){
-    html+=(html?'<br>':'')+'day '+fr.days+' — '+esc(hint.s)+': '+
-      (hint.dir==='coarser'?'expect it to run slow, lean coarser':'expect it to run fast, lean finer');
-  }
-  if(bean&&bean.dialIn&&bean.dialIn.method===formMethod&&bean.dialIn.grind){
+  if(!diagnosis&&matchingDialAdvice(bean,formMethod)?.grind){
     html+=(html?'<br>':'')+'✦ AI tip: try grind '+esc(bean.dialIn.grind)+(bean.dialIn.reason?' — '+esc(bean.dialIn.reason):'');
   }
   el.innerHTML=html;el.style.display=html?'block':'none';
@@ -277,7 +278,7 @@ async function saveDialInBrew(next,stay=false){
     dose,yield:yld,ratio:(dose&&yld)?+(yld/dose).toFixed(1):null,
     time:document.getElementById('di-time').value.trim(),
     temp:(formPrep.temp&&formPrep.temp.val)?(parseFloat(formPrep.temp.val)||null):null,
-    score:0,notes:brewPlanValue('di-taste'),brewGoal:currentBrewGoal(),grind:usedGrind||t.grind||'',
+    grinder:knownBrewGrinder(formMethod),score:0,notes:brewPlanValue('di-taste'),brewGoal:currentBrewGoal(),grind:usedGrind||t.grind||'',
     beanId:formBean,beans:(beanById(formBean)?.name)||'',
     tags:[],custom:[],guide:(rec.guide||''),target:pendingTarget||null,
     prep:Object.keys(prep).length?prep:null,shot:diShot||null,ts:Date.now()};
@@ -294,7 +295,7 @@ async function saveDialInBrew(next,stay=false){
     const bn=beanById(b.beanId);
     if(bn){
       if(!bn.dialed||typeof bn.dialed!=='object')bn.dialed={};
-      bn.dialed[b.method]={grind:b.grind||'',dose:b.dose||null,yield:b.yield||null,
+      bn.dialed[b.method]={grind:b.grind||'',grinder:b.grinder||null,dose:b.dose||null,yield:b.yield||null,
         time:b.time||'',drink:b.drink||'',ts:b.ts};
     }
   }
@@ -303,13 +304,13 @@ async function saveDialInBrew(next,stay=false){
   // Paid AI advice is requested explicitly through the coffee coach.
   if(next){
     const bean=beanById(b.beanId);
-    const newGrind=(bean&&bean.dialIn&&bean.dialIn.method===b.method)?bean.dialIn.grind:(b.grind||'');
+    const newGrind=matchingDialAdvice(bean,b.method)?.grind||b.grind||'';
     // het DOEL blijft het doel (yield/tijd niet overschrijven met je gemeten waarden); alleen de maalstand wordt bijgesteld
     pendingTarget={dose:t.dose||(dose?String(dose):''),yield:t.yield||'',time:t.time||'',grind:newGrind};
     openDialIn(b.method,{title:b.title});
     setVal('di-brew-goal',b.brewGoal);
     // als de AI net een maaltip gaf, laat die toast staan (met reden); anders eigen bericht
-    const gotAiTip=bean&&bean.dialIn&&bean.dialIn.method===b.method&&aiReady();
+    const gotAiTip=matchingDialAdvice(bean,b.method)&&aiReady();
     if(!gotAiTip)toast('attempt saved — adjust the grind and try again');
   }else{toast('✓ dial-in saved');go('home');}
 }

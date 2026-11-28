@@ -93,23 +93,12 @@ function peakLineFor(beans){
   });
   return kandidaat;
 }
-/* Wat versheid met je maling doet.
-   Vers gebrande bonen zitten vol CO2. Dat gas komt in de puck vrij en houdt het
-   water tegen: de shot loopt traag en schuimt. Na een week of drie is dat gas weg
-   en zijn de bonen brozer, dus de puck geeft nauwelijks weerstand meer en loopt de
-   shot juist door. Vandaar: jong = grover, oud = fijner. */
 function freshGrindHint(days){
   if(days==null)return null;
-  if(days<=2)  return {dir:'coarser', s:'too fresh',
-    t:'still full of CO₂. The gas holds the water back, so expect a slow, foamy shot. Go a notch coarser — or give the bag a few more days.'};
-  if(days<=6)  return {dir:'coarser', s:'still degassing',
-    t:'still letting go of gas. If it runs slower than yesterday, go half a step coarser; tomorrow it will be a little quicker again.'};
-  if(days<=21) return {dir:'stable', s:'in the window',
-    t:'the settled stretch. Yesterday\'s grind should still hold today.'};
-  if(days<=32) return {dir:'finer', s:'past peak',
-    t:'most of the CO₂ has gone, so the puck offers less resistance and the shot runs faster. A notch finer.'};
-  return {dir:'finer', s:'old',
-    t:'little gas left, brittle beans, plenty of fines. Grinding finer catches some of it, but there is not much left to save.'};
+  if(days<=2)return {s:'just roasted',t:'Freshly roasted coffee is still releasing gas. Taste and measure before changing the grind.'};
+  if(days<=6)return {s:'still degassing',t:'Compare shots at the same dose and yield as the coffee rests.'};
+  if(days<=21)return {s:'in the window',t:'Use your last comparable brew as a starting point.'};
+  return {s:'older roast',t:'If the taste or flow has changed, measure before adjusting the grind.'};
 }
 /* Wat versheid met je bloom doet.
    Bij espresso corrigeer je vers gas met de maling, want daar meet je de
@@ -122,7 +111,7 @@ function freshBloomHint(days){
   if(days<=21)return {mult:2.5, sec:40, s:'in the window',
     t:'the settled stretch. A normal bloom is all it needs.'};
   if(days<=32)return {mult:2, sec:30, s:'past peak',
-    t:'less gas left, so the bloom falls flat sooner. Shorten it and grind a touch finer to keep the sweetness.'};
+    t:'less gas left, so the bloom falls flat sooner. A shorter bloom may be enough. Adjust grind from the result in the cup.'};
   return {mult:2, sec:30, s:'old',
     t:'barely any gas. A long bloom only cools the bed now — keep it short and grind finer.'};
 }

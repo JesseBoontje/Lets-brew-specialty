@@ -1056,7 +1056,7 @@
   .start-hint .sh-k{font-family:'Caveat',cursive;font-weight:700;font-size:18px;color:var(--ink);}
   /* inklapbare kaarten in de pour coach */
   .pcard{margin-bottom:11px;overflow:hidden;}
-#page-form [hidden]{display:none!important;}
+:is(#page-form,#page-dialin) [hidden]{display:none!important;}
   .compact-brew-steps{padding:0 18px 14px 32px;line-height:1.35;}
   .compact-brew-steps li+li{margin-top:6px;}
   .pc-head{width:100%;background:none;border:none;display:flex;align-items:baseline;gap:10px;
@@ -1848,3 +1848,8 @@ html.randen .sketch.rand-on{filter:none;}
 :is([data-brew-tools],[data-brew-feedback]) .lp{min-height:44px;white-space:normal;}
 
 .brew-plan-source a{display:inline-block;color:inherit;text-decoration:underline;margin:8px 0;overflow-wrap:anywhere;}
+
+.grinder-scale{font-size:15px;color:var(--ink-soft);}
+.grinder-scale summary{cursor:pointer;min-height:36px;padding:6px;}
+.grinder-scale label{display:block;margin-bottom:5px;}
+.grinder-scale input,.grinder-scale select{display:block;max-width:100%;min-height:40px;}

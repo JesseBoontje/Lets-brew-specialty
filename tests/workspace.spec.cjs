@@ -222,3 +222,56 @@ test('espresso feedback saves the measured brew and applies proposed targets to 
  expect(await page.evaluate(()=>Object.fromEntries(['time','yield','notes','brewGoal'].map(key=>[key,state.brews.at(-1)[key]]))))
    .toEqual({time:'0:24',yield:38,notes:'Sour and thin',brewGoal:'Sweeter'});
 });
+
+test('espresso feedback keeps the recipe fixed and uses a calibrated coarser step for a slow shot',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  localStorage.setItem('scc_ai_on','1');setAiProv('openai');
+  document.getElementById('ai-key').value='sk-synthetic-grinder-key';saveKey();
+  state.gear.push({id:'g-slow',name:'Calibrated grinder',kind:'grinder',category:'espresso',
+   grindMin:1,grindMax:100,grindDirection:'coarser',grindStep:1});
+  const original=window.fetch;
+  window.fetch=(url,options)=>String(url).includes('api.openai.com')?
+   Promise.resolve(Response.json({choices:[{message:{content:'{"name":"Wrong direction from model","grind":"fijner","output":47,"shotTime":42}'}}]})):
+   original(url,options);
+  beginBrew('espresso',state.beans[0].id);
+ });
+ await page.locator('#di-dose').fill('18');
+ await page.locator('#di-yield').fill('30');
+ await page.locator('#di-time').fill('035');
+ await page.locator('#di-grind').fill('14');
+ await page.getByRole('button',{name:'Adjust next brew with AI'}).tap();
+ await expect(page.locator('#di-next-proposal')).toContainText('één kleine stap grover');
+ await page.getByRole('button',{name:'Save brew and use for next'}).tap();
+ await expect(page.locator('#di-target-grind')).toHaveValue('15');
+ await expect(page.locator('#di-target-yield')).toHaveValue('36');
+ await expect(page.locator('#di-target-time')).toHaveValue('0:28');
+ expect(await page.evaluate(()=>state.brews.at(-1).grinder)).toBe('Calibrated grinder');
+});
+
+test('coffee coach sends a public query separately and uses matching older records in the answer',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  localStorage.setItem('scc_ai_on','1');setAiProv('anthropic');
+  document.getElementById('ai-key').value='sk-ant-synthetic-context-key';saveKey();
+  state.brews.push({id:'old-deep',title:'Chelchele comparison',method:'aeropress',beanId:state.beans[0].id,
+   notes:'my private tasting marker',ts:10});
+  const original=window.fetch;window.scopeCalls=[];
+  window.fetch=(url,options)=>{
+   if(!String(url).includes('api.anthropic.com'))return original(url,options);
+   const body=JSON.parse(options.body);window.scopeCalls.push(body);
+   return Promise.resolve(Response.json(body.tools?{content:[
+    {type:'text',text:'Grind affects flow.',citations:[{type:'web_search_result_location',url:'https://example.org/flow',title:'Flow study'}]}
+   ]}:{content:[{type:'text',text:'{"answer":"Je eerdere meting is het beste startpunt."}'}]}));
+  };
+  BrewWorkspace.openCoach();
+ });
+ await page.locator('#ws-ai-question').fill('Waarom liep mijn Chelchele anders? Geef ook een bron.');
+ await page.locator('#ws-ai-send').tap();
+ await expect(page.locator('#ws-ai-answer')).toContainText('eerdere meting');
+ await expect(page.locator('#ws-ai-answer a')).toHaveAttribute('href','https://example.org/flow');
+ const calls=await page.evaluate(()=>window.scopeCalls);
+ expect(calls).toHaveLength(2);
+ expect(JSON.stringify(calls[0])).not.toMatch(/Chelchele|private tasting marker/);
+ expect(JSON.stringify(calls[1])).toContain('my private tasting marker');
+});
