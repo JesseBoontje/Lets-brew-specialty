@@ -179,18 +179,15 @@ function routeOpties(b){
   const een=laatst||(aan[0]||{}).id;
   return een?[een]:(mList[0]?[mList[0]]:[]);
 }
-function brewBeanMet(beanId,mid){
+function brewBeanMet(beanId,mid,replace=false){
   const b=beanById(beanId);if(!b)return;
   if(!mid)mid=(state.methods.filter(m=>m.on)[0]||{}).id||null;
   if(mid&&methodById(mid)?.on&&b.lastMethod!==mid){b.lastMethod=mid;save();}
-  if(methodFamily(mid)==='espresso'){
-    pendingTarget=null;formBean=beanId;formPrep={};pendingRecipe=null;openDialIn(mid);
-    // Je laatste shot met deze boon op deze machine is het beste startpunt.
-    if(featOn('smartdefaults')){
-      const l=state.brews.filter(x=>x.beanId===beanId&&x.method===mid).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
-      if(l){if(l.dose)setVal('di-dose',l.dose);if(l.yield)setVal('di-yield',l.yield);if(l.grind)setVal('di-grind',l.grind);diAdvice();}
-    }
-  }else openForm(mid,beanId);
+  beginBrew(mid,beanId,replace);
+  if(currentPage==='dialin'&&featOn('smartdefaults')){
+    const l=state.brews.filter(x=>x.beanId===beanId&&x.method===formMethod).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
+    if(l){if(l.dose)setVal('di-dose',l.dose);if(l.yield)setVal('di-yield',l.yield);if(l.grind)setVal('di-grind',l.grind);diAdvice();}
+  }
 }
 function routeTip(b){
   const r=b.roast||'';
@@ -202,11 +199,11 @@ function routeOpen(b,opts){
   const el=document.getElementById('route-pop');if(!el){brewBeanMet(b.id,opts[0]);return;}
   const knoppen=opts.map((id,i)=>{
     const m=methodById(id);if(!m)return '';
-    const esp=methodFamily(id)==='espresso';
+    const route=compactBrewMethod(id)?'brew steps':methodFamily(id)==='espresso'?'dial in':featOn('pourcoach')?'pour coach':'brew';
     const l=state.brews.filter(x=>x.beanId===b.id&&x.method===id).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
     const sub=l&&l.dose?('last time '+esc(l.dose)+' g → '+esc(l.yield||'?')+' g'):'first time with this bean';
     return '<button type="button" class="route-knop'+(i===0?' eerst':'')+'" data-b="'+esc(b.id)+'" data-m="'+esc(id)+'" onclick="routeKies(this.dataset.b,this.dataset.m)">'+
-      '<span class="route-ic">'+iconHTML(m,34)+'</span><span><b>'+esc(m.name)+' · '+(esp?'dial in':'pour coach')+'</b><span>'+sub+'</span></span></button>';
+      '<span class="route-ic">'+iconHTML(m,34)+'</span><span><b>'+esc(m.name)+' · ' +route+'</b><span>'+sub+'</span></span></button>';
   }).join('');
   const tip=b.fam==='both'?routeTip(b):'';
   el.innerHTML='<div class="aib-pop route-pop" role="dialog" aria-modal="true" aria-labelledby="route-k">'+

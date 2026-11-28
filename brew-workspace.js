@@ -27,17 +27,19 @@ const BrewWorkspace=(()=>{
  function remember(){if(cursor>=0)frames[cursor]=frame();}
  function activate(){const r=root==='recipes'?'brews':root;for(const b of nav.querySelectorAll('[data-p]'))b.classList.toggle('on',b.dataset.p===r);for(const k of document.querySelectorAll('[data-ws="brews-kant"]'))k.classList.toggle('selected',(k.dataset.value==='ideas')===(currentPage==='recipes'));}
  function routeRoot(page){if(roots.includes(page))return page;if(['form','dialin','choosebean'].includes(page))return 'home';if(['recipe','methods'].includes(page))return 'recipes';if(page==='beanform'||page==='beanpick'||page==='finder'||page==='discovery')return 'beans';if(page.startsWith('learn')||page==='cupping')return 'learn';if(page==='detail')return root==='beans'?'beans':'brews';if(page==='person')return root==='feed'?'feed':'profile';return root;}
- go=function(page,isBack=false){
+ go=function(page,isBack=false,replace=false){
   if(!pages.includes(page))return;
-  const previous=currentPage;if(!restoring&&previous!=='welcome')remember();
+  const previous=currentPage;if(!replace&&!restoring&&previous!=='welcome')remember();
   root=routeRoot(page);originalGo(page,true);
   if(page==='recipes')renderLibrary();if(page==='assistant')renderCoach();if(page==='brews')renderAll();activate();
-  if(!restoring&&page!=='welcome'&&previous!==page){
-   frames=frames.slice(0,cursor+1);frames.push(frame());cursor=frames.length-1;
-   if(cursor===0)history.replaceState({brewWorkspace:true,index:cursor},'',location.pathname+location.search+'#'+page);
-   else history.pushState({brewWorkspace:true,index:cursor},'',location.pathname+location.search+'#'+page);
+  if((page!==previous||replace)&&!isBack&&visibleScreen())visibleScreen().scrollTop=0;
+  if(!restoring&&page!=='welcome'&&(previous!==page||replace)){
+   if(replace&&cursor>=0)frames[cursor]=frame();
+   else{frames=frames.slice(0,cursor+1);frames.push(frame());cursor=frames.length-1;}
+   const url=location.pathname+location.search+'#'+page;
+   if(replace||cursor===0)history.replaceState({brewWorkspace:true,index:cursor},'',url);
+   else history.pushState({brewWorkspace:true,index:cursor},'',url);
   }
-  if(page!==previous&&!isBack&&visibleScreen())visibleScreen().scrollTop=0;
  };
  function restore(index){const f=frames[index];if(!f)return;remember();cursor=index;restoring=true;root=f.root;try{if(f.page==='detail'&&f.detail&&currentDetail!==f.detail)openDetail(f.detail);else go(f.page,true);if(f.recipeDraft){recBewerk=structuredClone(f.recipeDraft);recTerug=f.recipeReturn;recMethods();recMolens();recSteps();}for(const input of f.inputs||[]){const el=document.getElementById(input.id);if(el){el.value=input.value;if(input.checked!==undefined)el.checked=input.checked;}}root=f.root;activate();if(visibleScreen())visibleScreen().scrollTop=f.scroll;}finally{restoring=false;}}
  window.addEventListener('popstate',e=>{if(e.state?.brewWorkspace&&frames[e.state.index])restore(e.state.index);});

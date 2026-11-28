@@ -1056,6 +1056,9 @@
   .start-hint .sh-k{font-family:'Caveat',cursive;font-weight:700;font-size:18px;color:var(--ink);}
   /* inklapbare kaarten in de pour coach */
   .pcard{margin-bottom:11px;overflow:hidden;}
+#page-form [hidden]{display:none!important;}
+  .compact-brew-steps{padding:0 18px 14px 32px;line-height:1.35;}
+  .compact-brew-steps li+li{margin-top:6px;}
   .pc-head{width:100%;background:none;border:none;display:flex;align-items:baseline;gap:10px;
     padding:12px 15px;font-family:inherit;color:var(--ink);cursor:pointer;text-align:left;}
   .pc-head .pc-n{font-size:23px;flex:none;}

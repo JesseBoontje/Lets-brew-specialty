@@ -91,13 +91,11 @@
     <div class="screen">
       <div class="form-head"><div class="h hand" id="form-title">new brew</div><button onclick="cancelForm()">Cancel</button></div>
 
-      <div class="field"><label>title (optional)</label><input id="f-title" placeholder="e.g. sunday morning v60" maxlength="60"></div>
-
-      <div class="field"><label>method</label>
-        <div class="method-pick" id="form-methods"></div></div>
-
       <div class="field" id="fb-beans"><label>beans</label>
         <div class="link-pick" id="form-beans"></div></div>
+      <div class="field"><label>method</label>
+        <div class="method-pick" id="form-methods"></div></div>
+      <div class="field"><label for="f-title">title (optional)</label><input id="f-title" placeholder="e.g. morning coffee" maxlength="60"></div>
 
       <div id="dialin-hint" class="dialin-hint" style="display:none"></div>
 
@@ -153,8 +151,12 @@
         </div>
       </div>
 
+      <details class="pcard sketch soft" id="fb-compact" hidden>
+        <summary class="pc-head"><span class="pc-n hand">brew steps</span><span class="pc-sum" id="compact-recipe"></span></summary>
+        <ol class="compact-brew-steps" id="compact-steps"></ol>
+      </details>
       <div class="field-row" id="fb-doserow">
-        <div class="field"><label>dose (g)</label><input id="f-dose" type="number" inputmode="decimal" step="0.1" oninput="calc('dose');vulBloomAuto();pourRecalc()"></div>
+        <div class="field" id="fb-dose"><label>dose (g)</label><input id="f-dose" type="number" inputmode="decimal" step="0.1" oninput="calc('dose');vulBloomAuto();pourRecalc()"></div>
         <div class="field"><label id="f-yield-label">yield (g)</label><input id="f-yield" type="number" inputmode="decimal" step="0.1" oninput="calc('yield');pourEigenRatio('yield')"></div>
       </div>
       <div class="ratio-row" id="fb-ratio">
@@ -188,7 +190,7 @@
       <div class="field" id="filter-gear" style="display:none"><label id="f-gear-lbl">brewer &amp; grinder</label>
         <input id="f-brewer" placeholder="brewer, e.g. Hario V60 02">
         <div class="link-pick" id="f-gearchips"></div>
-        <div class="fx-note" style="margin-top:10px">which grinder did you dial?</div>
+        <div class="fx-note" id="f-molen-vraag" style="margin-top:10px">which grinder did you dial?</div>
         <div class="link-pick" id="f-molens"></div>
         <div class="fx-note" id="f-molen-note"></div>
       </div>
@@ -224,10 +226,13 @@
   <div id="page-dialin" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
-      <div class="form-head"><div class="h hand">Dial in</div><button onclick="cancelForm()">Cancel</button></div>
-      <div class="subtitle" id="di-sub">work towards your espresso shot</div>
+      <div class="form-head"><div class="h hand">new brew</div><button onclick="cancelForm()">Cancel</button></div>
 
       <div class="field"><label>beans</label><div class="link-pick" id="di-beans"></div></div>
+      <div class="field"><label>method</label><div class="method-pick" id="di-methods"></div></div>
+      <div class="field"><label for="di-title">title (optional)</label><input id="di-title" placeholder="e.g. morning coffee" maxlength="60"></div>
+      <div class="sect"><span class="hand">Dial in</span></div>
+      <div class="fx-note" id="di-gear" hidden></div>
       <div class="start-hint" id="di-start"></div>
 
       <div class="di-goal sketch" id="di-goal"></div>

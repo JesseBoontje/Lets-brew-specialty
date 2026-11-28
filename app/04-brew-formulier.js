@@ -47,15 +47,15 @@ function brewAgain(id){
   const src=state.brews.find(x=>x.id===id);
   if(!src){beginBrew();return;}
   // espresso -> dial-in-scherm met het vorige als doel
-  if(methodFamily(src.method)==='espresso'){
+  if(methodFamily(src.method)==='espresso'&&!compactBrewMethod(src.method)){
     formMethod=src.method;formBean=src.beanId||null;
     pendingTarget=src.target||{dose:src.dose?String(src.dose):'',yield:src.yield?String(src.yield):'',time:src.time||'',grind:src.grind||''};
     formPrep=src.prep?JSON.parse(JSON.stringify(src.prep)):{};
-    openDialIn(src.method);
+    openDialIn(src.method,{title:src.title||''});
     toast('new attempt — measure your shot time');
     return;
   }
-  openForm(src.method);
+  openForm(src.method,src.beanId||null);
   setVal('f-dose',src.dose);setVal('f-yield',src.yield);setVal('f-ratio',src.ratio);
   setVal('f-grind',src.grind||'');setVal('f-temp',src.temp);
   formBean=src.beanId||null;renderFormBeans();
@@ -152,8 +152,8 @@ async function updateDialIn(beanId,method){
     }
   }catch(e){/* stil: volgende keer weer proberen */}
 }
-function openForm(methodId,beanId=null){
-  pc.ratio=null;      // een eigen verhouding geldt alleen voor de brew waarin je hem typte
+function openForm(methodId,beanId=null,replace=false){
+  pourStop(true);pc.mid=null;pc.ratio=null;
   editingId=null;formRecipeSnapshot=null;const valid=methodId&&state.methods.find(m=>m.id===methodId&&m.on);formMethod=valid?methodId:(state.methods.filter(m=>m.on)[0]?.id||'espresso');
   document.getElementById('form-title').textContent='new brew';
   ['f-title','f-dose','f-yield','f-ratio','f-time','f-temp','f-grind','f-notes','f-tagnew','f-bloom-g','f-bloom-s','f-draw','f-brewer'].forEach(i=>setVal(i,''));
@@ -161,21 +161,19 @@ function openForm(methodId,beanId=null){
   setVal('f-score',8);document.getElementById('score-big').textContent='8.0';
   formBean=beanId;formTags=[];formCustom=[];pendingTarget=null;formPrep={};wheelOpen=null;
   if(featOn('smartdefaults')){
-    const last=state.brews.filter(x=>x.method===formMethod).sort((a,b)=>b.ts-a.ts)[0];
-    if(last){setVal('f-dose',last.dose||'');setVal('f-yield',last.yield||'');setVal('f-ratio',last.ratio||'');
-      setVal('f-temp',last.temp||'');setVal('f-grind',last.grind||'');
-      // brewer en molen veranderen zelden: die mogen blijven staan
-      setVal('f-brewer',last.brewer||'');formMolen=last.grinder||null;}
-  }
-  renderFormMethods();renderFormBeans();renderFormTags();renderCustomFields();renderDialInHint();renderFormMolens();applyAIVisibility();go('form');
-  const methodRail=document.getElementById('form-methods');
-  const selected=methodRail.querySelector('.sel');
-  if(selected){
-    const railRect=methodRail.getBoundingClientRect(),choiceRect=selected.getBoundingClientRect();
-    if(choiceRect.left<railRect.left||choiceRect.right>railRect.right){
-      methodRail.scrollLeft+=choiceRect.left-railRect.left-(railRect.width-choiceRect.width)/2;
+    const last=laatsteBrewVoor(formMethod,formBean);
+    if(last){
+      setVal('f-yield',last.yield||'');
+      if(formMethod!=='senseo'){
+        setVal('f-dose',last.dose||'');setVal('f-ratio',last.ratio||'');
+        setVal('f-temp',last.temp||'');setVal('f-grind',last.grind||'');
+        formMolen=last.grinder||null;
+      }
+      setVal('f-brewer',last.brewer||'');
     }
   }
+  renderFormMethods();renderFormBeans();renderFormTags();renderCustomFields();renderDialInHint();renderFormMolens();applyAIVisibility();go('form',false,replace);
+  showSelectedBrewMethod('form-methods');
 }
 function openEdit(b){
   if(!b)return;
@@ -210,15 +208,43 @@ function renderCustomFields(){
     </div>`).join('');
 }
 function addCustomField(){formCustom.push({k:'',v:''});renderCustomFields();}
-function renderFormMethods(){
-  document.getElementById('form-methods').innerHTML=state.methods.filter(m=>m.on).map(m=>
-    `<button class="mp ${m.id===formMethod?'sel':''}" onclick="pickMethod('${m.id}')"><span class="mp-ic">${iconHTML(m,30)}</span> ${esc(m.name)}</button>`
-  ).join('');
-  applyFamilyToForm();
+function renderBrewMethods(id){
+  document.getElementById(id).innerHTML=state.methods.filter(m=>m.on).map(m=>{
+    const selected=m.id===formMethod;
+    return `<button type="button" class="mp ${selected?'sel':''}" aria-pressed="${selected}" data-method="${esc(m.id)}" onclick="pickMethod(this.dataset.method)"><span class="mp-ic">${iconHTML(m,30)}</span> ${esc(m.name)}</button>`;
+  }).join('');
+}
+function showSelectedBrewMethod(id){
+  const rail=document.getElementById(id),selected=rail.querySelector('.sel');
+  if(!selected)return;
+  const bounds=rail.getBoundingClientRect(),choice=selected.getBoundingClientRect();
+  if(choice.left<bounds.left||choice.right>bounds.right)
+    rail.scrollLeft+=choice.left-bounds.left-(bounds.width-choice.width)/2;
+}
+function renderFormMethods(){renderBrewMethods('form-methods');applyFamilyToForm();}
+function compactBrewMethod(id){return id==='perculator'||id==='senseo';}
+function compactBrewRecipe(){
+  const list=recipesFor(formMethod);
+  return list.find(r=>r.id===state.lastRecipe?.[formMethod])||list[0];
+}
+function renderCompactBrew(compact){
+  const steps=document.getElementById('fb-compact');
+  steps.hidden=!compact;
+  if(!compact)return;
+  const recipe=compactBrewRecipe();
+  document.getElementById('compact-recipe').textContent=recipe?.naam||'';
+  document.getElementById('compact-steps').innerHTML=(recipe?.stappen||[]).map(step=>'<li>'+esc(step.d)+'</li>').join('');
 }
 // pas het formulier aan de familie (espresso/filter) aan
 function applyFamilyToForm(){
-  const fam=methodFamily(formMethod);
+  const compact=compactBrewMethod(formMethod);
+  const automatic=formMethod==='senseo'&&!editingId;
+  const fam=compact?'filter':methodFamily(formMethod);
+  const paperFilter=fam==='filter'&&!compact;
+  renderCompactBrew(compact);
+  for(const id of ['fb-dose','fb-ratio','fb-temp','fb-grind','f-molen-vraag','f-molens','f-molen-note']){
+    document.getElementById(id).hidden=automatic;
+  }
   const yl=document.getElementById('f-yield-label');
   if(yl)yl.textContent=(fam==='filter')?'water (g)':'yield (g)';
   const rh=document.getElementById('f-ratio-hint');
@@ -228,25 +254,25 @@ function applyFamilyToForm(){
   if(pf){pf.style.display=(fam==='espresso')?'block':'none';if(fam==='espresso')renderPrep();}
   // bloom alleen bij filter tonen
   const bf=document.getElementById('bloom-field');
-  if(bf)bf.style.display=(fam==='filter')?'flex':'none';
+  if(bf)bf.style.display=paperFilter?'flex':'none';
   // doorlooptijd, bedvorm, brewer en papier: alleen bij filter
-  const kaarten=(fam==='filter')&&!['perculator','senseo'].includes(formMethod)&&featOn('pourcoach')&&recipesFor(formMethod).length>0;
+  const kaarten=paperFilter&&featOn('pourcoach')&&recipesFor(formMethod).length>0;
   if(kaarten)kaartenAan(); else kaartenUit();
   // drawdown en bedvorm horen bij een zichtbaar bed (v60, chemex, kalita...):
   // bij AeroPress pers je het weg, dus is er geen bed dat "droogloopt"
   const fx=document.getElementById('filter-extra');
-  if(fx)fx.style.display=(fam==='filter'&&featOn('drawdown')&&formMethod!=='aeropress')?'block':'none';
+  if(fx)fx.style.display=(paperFilter&&featOn('drawdown')&&formMethod!=='aeropress')?'block':'none';
   // brewer en molen horen bij élke brew: een espressomachine met zijn molen
   // net zo goed als een v60 met de zijne
   const fg=document.getElementById('filter-gear');
   if(fg)fg.style.display='block';
   const gl=document.getElementById('f-gear-lbl');
-  if(gl)gl.textContent=(fam==='espresso')?'machine & grinder':'brewer & grinder';
+  if(gl)gl.textContent=automatic?'machine':(fam==='espresso'?'machine & grinder':'brewer & grinder');
   const brv=document.getElementById('f-brewer');
-  if(brv)brv.placeholder=(fam==='espresso')?'machine, e.g. Rocket Appartamento':'brewer, e.g. Hario V60 02';
+  if(brv)brv.placeholder=(fam==='espresso')?'machine, e.g. Rocket Appartamento':(compact?(methodById(formMethod)?.name||'brewer'):'brewer, e.g. Hario V60 02');
   const ft=document.getElementById('filter-taste');
-  if(ft)ft.style.display=(fam==='filter'&&featOn('filtercompass'))?'block':'none';
-  if(fam==='filter'){renderBedPick();renderCupPick();}
+  if(ft)ft.style.display=(paperFilter&&featOn('filtercompass'))?'block':'none';
+  if(paperFilter){renderBedPick();renderCupPick();}
   renderGearChips();renderFormMolens();vulGearAuto();vulBloomAuto();
   pourInit();
 }
@@ -394,9 +420,10 @@ function bedNL(id){const b=BED_SHAPES.find(x=>x.id===id);return b?(b.nl||b.n):''
 // snelkiezers uit je gear-lijst, zodat je een merk niet elke keer overtypt.
 // molens staan hier niet tussen: die hebben hun eigen rij, want zij horen bij
 // de maalstand en niet bij de brewer.
+function brewGearVoor(mid){return compactBrewMethod(mid)?methodGear(mid):gearVoor(mid);}
 function renderGearChips(){
   const el=document.getElementById('f-gearchips');if(!el)return;
-  el.innerHTML=gearVoor(formMethod).filter(g=>g.kind!=='grinder').map(g=>
+  el.innerHTML=brewGearVoor(formMethod).filter(g=>g.kind!=='grinder').map(g=>
     `<button type="button" class="lp" onclick="fillGear(${jsArg(g.name)})">${esc(g.name)}</button>`).join('');
 }
 function fillGear(naam){
@@ -408,7 +435,7 @@ function fillGear(naam){
    ene molen is grof en op de andere fijn -- dus kies je hem hier aan, en het
    maalbereik uit gear komt onder het maalstandveld te staan.               */
 function molensVoor(mid){
-  const bij=gearVoor(mid).filter(g=>g.kind==='grinder');
+  const bij=brewGearVoor(mid).filter(g=>g.kind==='grinder');
   return bij.length?bij:(state.gear||[]).filter(g=>g.kind==='grinder');
 }
 function renderFormMolens(){
@@ -432,15 +459,16 @@ function pickFormMolen(naam){
    je aan deze methode hebt gehangen, of die van je vorige brew ermee.
    Alleen lege velden worden gevuld, en zodra je zelf iets kiest houdt de app
    zijn mond -- automatisch invullen mag nooit je eigen keuze overschrijven. */
-function laatsteBrewVoor(mid){
-  return state.brews.filter(x=>x.method===mid).sort((a,b)=>b.ts-a.ts)[0]||null;
+function laatsteBrewVoor(mid,beanId){
+  const brews=state.brews.filter(x=>x.method===mid).sort((a,b)=>b.ts-a.ts);
+  return (beanId&&brews.find(x=>x.beanId===beanId))||brews[0]||null;
 }
 function vulGearAuto(){
   const mid=formMethod, m=methodById(mid);
-  const laatste=laatsteBrewVoor(mid);
+  const laatste=laatsteBrewVoor(mid,formBean);
   const br=document.getElementById('f-brewer');
   if(br&&!br.value.trim()){
-    const brewers=gearVoor(mid).filter(g=>g.kind==='brewer');
+    const brewers=brewGearVoor(mid).filter(g=>g.kind==='brewer');
     const eerder=laatste&&laatste.brewer;
     // bij filter is de methode het apparaat: een v60 brouw je in een v60. Bij
     // espresso niet -- "espresso" is geen machine, dus daar blijft het leeg
@@ -463,7 +491,7 @@ function vulGearAuto(){
 let bloomZelf={g:false,s:false};
 function bloomHandmatig(veld){bloomZelf[veld]=true;}
 function vulBloomAuto(){
-  if(methodFamily(formMethod)!=='filter')return;
+  if(methodFamily(formMethod)!=='filter'||compactBrewMethod(formMethod))return;
   const bean=beanById(formBean);
   const f=bean?beanFreshness(bean):null;
   const h=f?freshBloomHint(f.days):null;
@@ -1010,7 +1038,6 @@ function paintBrewer(){
    espresso weer terug naar hun oorspronkelijke plek.                       */
 const KAART_INHOUD={
   recipe:['fb-doserow','fb-ratio','fb-temp','fb-grind','bloom-field'],
-  bean:['fb-beans'],
   gear:['filter-gear'],
   pour:[],
   log:['fb-time','filter-extra','filter-taste','fb-score','fb-tastenotes','fb-custom'],
@@ -1145,10 +1172,8 @@ function pourInit(){
   pc={mid:formMethod,rid:(lijst.find(r=>r.id===bewaard)||lijst[0]||{}).id||null,steps:[],
       hendels:{zoet:0.5,sterk:0.5},run:false,t0:0,el:0,timer:null,idx:0,shift:0,
       marks:[],total:null,draw:null,live:-1};
-  // de eerste kaart die nog iets van je wil staat open: geen boon? boon.
-  // geen recept? recept. Verder ben je klaar om te gieten.
-  const eerst=!formBean?'bean':(!pc.rid?'recipe':'pour');
-  pcOpen={bean:eerst==='bean',recipe:eerst==='recipe',gear:false,pour:eerst==='pour',log:false};
+  // De boon staat boven de kaarten. Open het recept of de gietcoach.
+  pcOpen={bean:false,recipe:!pc.rid,gear:false,pour:!!pc.rid,log:false};
   if(pc.rid)pourVulUitRecept(pc.rid,pc.rid===recVers);
   recVers=null;
   pourBuild();renderCards();

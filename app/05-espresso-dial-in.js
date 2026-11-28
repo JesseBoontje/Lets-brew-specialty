@@ -1,16 +1,19 @@
 /* ---------------- espresso dial-in (apart scherm) ---------------- */
 // kies waar een nieuwe brew begint: espresso -> dial-in-scherm, anders formulier
-function beginBrew(methodId){
-  formRecipeSnapshot=null;
+function beginBrew(methodId,beanId=null,replace=false){
+  formRecipeSnapshot=null;pendingRecipe=null;
   const mid=methodId||(state.methods.filter(m=>m.on)[0]?.id);
-  if(methodFamily(mid)==='espresso'){pendingTarget=null;formBean=null;formPrep={};pendingRecipe=null;openDialIn(mid);}
-  else openForm(mid);
+  if(methodFamily(mid)==='espresso'&&!compactBrewMethod(mid)){
+    pourStop(true);
+    pendingTarget=null;formBean=beanId;formPrep={};
+    openDialIn(mid,{replace});
+  }else openForm(mid,beanId,replace);
 }
-function openDialIn(methodId){
+function openDialIn(methodId,{replace=false,title=''}={}){
   editingId=null;
   const valid=methodId&&state.methods.find(m=>m.id===methodId&&methodFamily(m)==='espresso');
-  formMethod=valid?methodId:(state.methods.filter(m=>m.on&&methodFamily(m)==='espresso')[0]?.id||'espresso');
-  document.getElementById('di-sub').textContent=methodById(formMethod)?.name||'espresso';
+  formMethod=valid?methodId:(state.methods.filter(m=>m.on&&methodFamily(m)==='espresso'&&!compactBrewMethod(m.id))[0]?.id||'espresso');
+  setVal('di-title',title);
   // geen doel meegekregen? val terug op het recept dat je hier het laatst koos
   const bewaard=(state.lastRecipe||{})[formMethod];
   const rec=recipeById(bewaard);
@@ -22,14 +25,19 @@ function openDialIn(methodId){
   setVal('di-dose',t.dose||'');setVal('di-yield',t.yield||'');setVal('di-time','');
   setVal('di-grind',t.grind||'');   // startpunt: de doel-maalstand, aan te passen
   if(featOn('smartdefaults')&&!pendingTarget){
-    const last=state.brews.filter(x=>x.method===formMethod).sort((a,b)=>b.ts-a.ts)[0];
+    const last=laatsteBrewVoor(formMethod,formBean);
     if(last){setVal('di-dose',last.dose||'');setVal('di-yield',last.yield||'');if(last.grind)setVal('di-grind',last.grind);}
   }
   e61Reset();
   if(typeof scVulPrep==='function')scVulPrep(false);   // pre-infusie uit het recept in de puck-prep
-  renderDialIn();go('dialin');
+  renderDialIn();go('dialin',false,replace);
+  showSelectedBrewMethod('di-methods');
 }
-function renderDialIn(){renderDiBeans();renderDiGoal();renderPrep();diAdvice();renderDiClock();renderDiJourney();renderStartHint('di-start');
+function renderDialIn(){renderBrewMethods('di-methods');renderDiBeans();renderDiGoal();renderPrep();diAdvice();renderDiClock();renderDiJourney();renderStartHint('di-start');
+  const gear=document.getElementById('di-gear');
+  const names=gearVoor(formMethod).filter(g=>g.kind==='brewer'||g.kind==='grinder').map(g=>g.name).filter(Boolean);
+  gear.hidden=!names.length;
+  gear.textContent=names.join(' · ');
   const laLink=document.getElementById('di-latteart-link');
   if(laLink)laLink.style.display=featOn('latteart')?'flex':'none';
 }
@@ -165,14 +173,7 @@ function journeyRefresh(){
   try{if(currentPage==='beans')renderBeans();}catch(e){}
 }
 
-function renderDiBeans(){
-  const el=document.getElementById('di-beans');if(!el)return;
-  // elke shot hoort bij een boon: geen "none" meer, wel meteen een nieuwe maken
-  let html=state.beans.filter(b=>b.inStock!==false||b.id===formBean)
-    .map(b=>'<button class="lp '+(b.id===formBean?'sel':'')+'" onclick="pickDiBean(\''+b.id+'\')">'+esc(b.name)+'</button>').join('');
-  html+='<button class="lp" onclick="openBeanForm(false,\'dialin\')">＋ new bean</button>';
-  el.innerHTML=html;
-}
+function renderDiBeans(){renderBrewBeans('di-beans','pickDiBean','dialin');}
 function pickDiBean(id){formBean=id;renderDiBeans();renderDiGoal();diAdvice();renderStartHint('di-start');}
 function renderDiGoal(){
   const el=document.getElementById('di-goal');if(!el)return;
@@ -198,7 +199,7 @@ function diAdvice(){
   const aY=parseFloat(document.getElementById('di-yield')?.value)||null;
   const tT=parseTimeSec(t.time)||28;
   const tY=parseFloat(t.yield)||36;
-  const grinder=(state.gear||[]).filter(g=>g.kind==='grinder'&&g.name).map(gearLabel)[0];
+  const grinder=gearVoor(formMethod).filter(g=>g.kind==='grinder'&&g.name).map(gearLabel)[0];
   const bean=beanById(formBean);
   const clock='<svg class="acic" viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px"><path d="M18.3 9.6 Q21 14.3 17 18.3 Q12.4 21 7.6 18.4 Q3.6 15.2 4.8 10.2 Q6.8 5.2 12 4.1 Q16.3 4.2 18.8 8.5"/><path d="M12 6.9 Q12.2 9.6 12.1 12.3 Q13.8 13.2 15.7 14.3"/></svg> ';
   const shot=document.getElementById('di-time')?.value||'';
@@ -234,7 +235,7 @@ async function saveDialInBrew(next){
   const t=pendingTarget||{};
   const prep={};Object.keys(formPrep).forEach(k=>{const s=formPrep[k];if(s&&(s.on||s.val))prep[k]={on:!!s.on,val:s.val||''};});
   const rec=pendingRecipe||{};
-  const b={id:uid(),method:formMethod,dialIn:!!next,title:(rec.title||rec.drink||''),drink:(rec.drink||''),
+  const b={id:uid(),method:formMethod,dialIn:!!next,title:(document.getElementById('di-title').value.trim()||rec.title||rec.drink||''),drink:(rec.drink||''),
     dose,yield:yld,ratio:(dose&&yld)?+(yld/dose).toFixed(1):null,
     time:document.getElementById('di-time').value.trim(),
     temp:(formPrep.temp&&formPrep.temp.val)?(parseFloat(formPrep.temp.val)||null):null,
@@ -266,34 +267,35 @@ async function saveDialInBrew(next){
     const newGrind=(bean&&bean.dialIn&&bean.dialIn.method===b.method)?bean.dialIn.grind:(b.grind||'');
     // het DOEL blijft het doel (yield/tijd niet overschrijven met je gemeten waarden); alleen de maalstand wordt bijgesteld
     pendingTarget={dose:t.dose||(dose?String(dose):''),yield:t.yield||'',time:t.time||'',grind:newGrind};
-    openDialIn(b.method);
+    openDialIn(b.method,{title:b.title});
     // als de AI net een maaltip gaf, laat die toast staan (met reden); anders eigen bericht
     const gotAiTip=bean&&bean.dialIn&&bean.dialIn.method===b.method&&aiReady();
     if(!gotAiTip)toast('attempt saved — adjust the grind and try again');
   }else{toast('✓ dial-in saved');go('home');}
 }
-function pickMethod(id){formMethod=id;renderFormMethods();renderDialInHint();}
-function renderFormBeans(){
-  const el=document.getElementById('form-beans');
-  // alleen wat er nog in de kast staat. Een boon die op is blijft staan zolang
-  // hij bij deze brew hoort, anders raak je hem kwijt zodra je iets bewerkt.
-  const kiesbaar=state.beans.filter(b=>b.inStock!==false||b.id===formBean);
-  // elke brew hoort bij een boon. Alleen een oude brew die nog nergens aan hangt
-  // laat dat zien, zodat je hem bij het bewerken kunt koppelen.
-  const oud=editingId&&!beanById(formBean)?state.brews.find(x=>x.id===editingId):null;
-  let html=oud?'<button class="lp sel" onclick="pickBean(null)">not linked'+(oud.beans?' ('+esc(oud.beans)+')':'')+'</button>':'';
-  html+=kiesbaar.map(b=>'<button class="lp '+(b.id===formBean?'sel':'')+'" onclick="pickBean(\''+b.id+'\')">'+esc(b.name)+'</button>').join('');
-  html+='<button class="lp" onclick="openBeanForm(false,\'form\')">＋ new bean</button>';
-  el.innerHTML=html;
+function pickMethod(id){
+  if(id===formMethod||!methodById(id)?.on)return;
+  if(editingId){formMethod=id;renderFormMethods();showSelectedBrewMethod('form-methods');renderDialInHint();return;}
+  if(formBean)brewBeanMet(formBean,id,true);
+  else beginBrew(id,null,true);
 }
-function pickBean(id){formBean=id;renderFormBeans();cardSummaries();
-  // de boon is het beginpunt: hij kiest de methode, en daarmee liggen de
-  // brewer, de molen en de bloom die bij zijn versheid past ook al vast
-  const b=beanById(id);
-  if(b&&b.method&&state.methods.find(m=>m.id===b.method&&m.on)){
-    formMethod=b.method;renderFormMethods();   // roept applyFamilyToForm en dus het invullen aan
-  }else{vulGearAuto();vulBloomAuto();}
-  renderDialInHint();pourBloom();
+function renderBrewBeans(id,handler,returnPage,existing=null){
+  const el=document.getElementById(id);
+  const beans=state.beans.filter(b=>b.inStock!==false||b.id===formBean);
+  const choices=beans.map(b=>{
+    const selected=b.id===formBean;
+    return `<button type="button" class="lp ${selected?'sel':''}" aria-pressed="${selected}" onclick="${handler}(${jsArg(b.id)})">${esc(b.name)}</button>`;
+  }).join('');
+  const orphan=existing&&!beanById(formBean);
+  const orphanButton=orphan?'<button type="button" class="lp sel" aria-pressed="true" onclick="pickBean(null)">not linked'+(existing.beans?' ('+esc(existing.beans)+')':'')+'</button>':'';
+  el.innerHTML=orphanButton+choices+'<button type="button" class="lp" onclick="openBeanForm(false,\''+returnPage+'\')">＋ new bean</button>';
+}
+function renderFormBeans(){
+  renderBrewBeans('form-beans','pickBean','form',editingId?state.brews.find(x=>x.id===editingId):null);
+}
+function pickBean(id){
+  formBean=id;renderFormBeans();
+  vulGearAuto();vulBloomAuto();renderDialInHint();pourBloom();cardSummaries();
 }
 function renderFormTags(){
   const el=document.getElementById('form-tags');
@@ -315,7 +317,6 @@ function calc(changed){
 // Zonder boon geen nieuwe brew: zeg het, en zet de bonenkiezer in beeld.
 function vraagBoon(elId){
   toast('pick a bean first — every brew belongs to a bean');
-  if(elId==='form-beans'&&typeof pcOpen==='object'&&!pcOpen.bean){pcOpen.bean=true;renderCards();}
   const el=document.getElementById(elId);
   if(el){try{el.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
     el.classList.remove('needs-pick');void el.offsetWidth;el.classList.add('needs-pick');}
@@ -341,7 +342,7 @@ function saveBrew(){
     cup:formCup||null,
     tds:editingId?(state.brews.find(x=>x.id===editingId)?.tds??null):null,
     brewer:document.getElementById('f-brewer').value.trim(),
-    grinder:formMolen||'',
+    grinder:formMethod==='senseo'&&!editingId?'':(formMolen||''),
     paper:formOud.paper||'',
     water:formOud.water||'',
     beanId:formBean,
@@ -358,8 +359,10 @@ function saveBrew(){
     ts:editingId?(state.brews.find(x=>x.id===editingId)?.ts||Date.now()):Date.now()
   };
   const previous=editingId?state.brews.find(x=>x.id===editingId):null;
-  if(previous){b.recipeId=previous.recipeId||null;b.recipeSnapshot=previous.recipeSnapshot||null;b.beanSnapshot=previous.beanId===b.beanId?(previous.beanSnapshot||null):null;}
-  BrewModel.attachBrew(state,b,previous?null:(formRecipeSnapshot||recipeById(pc.mid===formMethod?pc.rid:(state.lastRecipe||{})[formMethod])));
+  if(previous){b.outputMeaning=previous.outputMeaning;b.recipeId=previous.recipeId||null;b.recipeSnapshot=previous.recipeSnapshot||null;b.beanSnapshot=previous.beanId===b.beanId?(previous.beanSnapshot||null):null;}
+  const recipe=compactBrewMethod(formMethod)?compactBrewRecipe():recipeById(pc.mid===formMethod?pc.rid:(state.lastRecipe||{})[formMethod]);
+  if(!previous&&compactBrewMethod(formMethod))b.outputMeaning='water_used';
+  BrewModel.attachBrew(state,b,previous?null:(formRecipeSnapshot||recipe));
   if(editingId){const i=state.brews.findIndex(x=>x.id===editingId);state.brews[i]=b;}
   else state.brews.push(b);
   save();toast(editingId?'✓ brew updated':'✓ brew saved');
