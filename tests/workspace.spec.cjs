@@ -65,3 +65,91 @@ test('coffee coach clears stale answers and handles truncated responses',async({
  await expect(page.locator('#ws-ai-answer')).toBeEmpty();
  await expect(page.locator('#ws-ai-recipe')).toBeEmpty();
 });
+
+test('a manual filter schedule feeds the same steps into the coach and the saved brew',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>openForm('v60',state.beans[0].id));
+ await page.locator('#pcard-recipe .pc-head').tap();
+ await expect(page.locator('#pcb-recipe')).not.toContainText(/edit this one|write another/i);
+ await page.locator('#pc-clear-steps').tap();
+ await page.locator('#f-dose').fill('16.5');
+ await page.locator('#f-yield').fill('255.5');
+ await page.locator('#pc-add-step').tap();
+ const rows=page.locator('#pc-schema .pc-schedule-step');
+ await rows.first().getByLabel('Action').selectOption('bloom');
+ await rows.first().getByLabel('Water (g)').fill('45.5');
+ await rows.first().getByLabel('Instruction for step 1').fill('Bloom in circles');
+ await page.locator('#pc-add-step').tap();
+ await rows.nth(1).getByLabel('Time').fill('045');
+ await rows.nth(1).getByLabel('Water (g)').fill('255.5');
+ await rows.nth(1).getByLabel('Instruction for step 2').fill('Finish the pour');
+ await page.locator('#pc-btn').tap();
+ await expect(page.locator('#gietcoach')).toBeVisible();
+ const coach=await page.evaluate(()=>gc.stand());
+ expect(coach.S.map(({t,k,g})=>[t,k,g])).toEqual([[0,'bloom',45.5],[45,'giet',255.5]]);
+ await page.locator('#gc-b-dicht').tap();
+ await page.locator('#page-form [onclick="saveBrew()"]').tap();
+ await expect(page.locator('#page-brews')).toBeVisible();
+ const snapshot=await page.evaluate(()=>state.brews.at(-1).recipeSnapshot);
+ expect(snapshot.stappen.map(st=>st.d)).toEqual(['Bloom in circles','Finish the pour']);
+ expect(snapshot.dose*snapshot.ratio).toBeCloseTo(255.5);
+ await page.evaluate(()=>brewAgain(state.brews.at(-1).id));
+ expect(await page.evaluate(()=>pc.steps.map(({t,g})=>[t,g]))).toEqual([[0,45.5],[45,255.5]]);
+});
+
+test('AI fills the editable AeroPress schedule without adding extra variant choices',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  const bean=state.beans[0];
+  const own={...recipeById('aeropress'),id:'own-aero',mid:'aeropress',naam:'My extra idea',eigen:true};
+  state.recipes.push(own);state.lastRecipe??={};state.lastRecipe.aeropress=own.id;
+  localStorage.setItem('scc_ai_on','1');setAiProv('openai');
+  document.getElementById('ai-key').value='sk-synthetic-schedule-key';saveKey();
+  const original=window.fetch;
+  window.fetch=async(url,options)=>{
+   if(!String(url).includes('api.openai.com'))return original(url,options);
+   window.schedulePrompt=JSON.parse(options.body).messages.at(-1).content;
+   return Response.json({choices:[{message:{content:JSON.stringify({
+    temp:88,stappen:[{t:'0:00',k:'giet',g:190,d:'Giet op de koffie'},
+      {t:'1:00',k:'keer',d:'Draai om'},{t:'1:05',k:'pers',d:'Druk rustig'}]
+   })}}]});
+  };
+  openForm('aeropress',bean.id);
+ });
+ await page.locator('#pcard-recipe .pc-head').tap();
+ await expect(page.locator('#pc-pick .lp')).toHaveText(['standard','inverted']);
+ await page.locator('#pc-pick .lp',{hasText:'inverted'}).tap();
+ await page.locator('#f-yield').fill('190');
+ await page.locator('#pc-ai').tap();
+ await expect(page.locator('#pc-schema-status')).toContainText('Schedule filled');
+ expect(await page.evaluate(()=>window.schedulePrompt)).toContain('OMGEKEERD');
+ await expect(page.locator('#f-temp')).toHaveValue('88');
+ await expect(page.locator('#pc-schema .pc-schedule-step')).toHaveCount(3);
+ await page.locator('#pc-schema').getByLabel('Instruction for step 2').fill('Mijn draai');
+ await page.locator('#pc-btn').tap();
+ await expect(page.locator('#apcoach')).toBeVisible();
+ expect(await page.evaluate(()=>pc.steps[1].d)).toBe('Mijn draai');
+});
+
+test('Espresso and filter put the bean chooser inside the bean card below the method',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>beginBrew('espresso',state.beans[0].id));
+ await expect(page.locator('#di-beans')).toBeHidden();
+ await expect(page.locator('#di-bean-summary')).not.toBeEmpty();
+ await page.locator('#di-bean-card summary').tap();
+ await expect(page.locator('#di-beans .sel')).toBeVisible();
+ await page.locator('#di-idea-card > summary').tap();
+ await page.locator('#di-target-dose').fill('19.5');
+ await page.locator('#di-target-yield').fill('40');
+ await page.locator('#di-target-time').fill('31');
+ await page.locator('#di-idea-card > summary').tap();
+ await expect(page.locator('#di-idea-summary')).toHaveText('19.5 g → 40 g · 0:31');
+ await expect(page.locator('#e61-tgt')).toContainText('full 0:31');
+ await page.evaluate(()=>{state.methods.find(m=>m.id==='v60').on=true;renderDialIn();});
+ await page.locator('#di-methods [data-method="v60"]').tap();
+ await expect(page.locator('#form-methods [data-method="v60"]')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#form-beans')).toBeHidden();
+ await expect(page.locator('#pcard-gear')).toHaveCount(0);
+ await page.locator('#pcard-bean summary').tap();
+ await expect(page.locator('#form-beans .sel')).toBeVisible();
+});

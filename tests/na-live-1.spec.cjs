@@ -209,7 +209,7 @@ test('names and labels: brew ideas wording, English pick buttons that stay still
  if(!(await page.locator('#pc-pick').isVisible()))await page.locator('#pcard-recipe .pc-head').tap();
  await expect(page.locator('#pcard-recipe .pc-n')).toHaveText('brew idea');
  await expect(page.locator('#pc-pick .lp')).toHaveText(['standard','inverted']);
- await expect(page.locator('#pc-over')).not.toContainText('Hoffmann');
+ await expect(page.locator('#pc-pick')).not.toContainText('Hoffmann');
  // stilstaand: een nieuwe render houdt dezelfde knoppen (en dus dezelfde getekende randen)
  const voor=await page.evaluate(()=>{const b=document.querySelector('#pc-pick .lp');b.dataset.merk='1';return getComputedStyle(b).transitionDuration+'|'+getComputedStyle(b).animationName;});
  await page.evaluate(()=>{pourRecipes();pourRecipes();});

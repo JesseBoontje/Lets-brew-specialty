@@ -53,13 +53,13 @@ let t=0, speed=1, stem=false, gezegd={}, eindT=null, eindOp=null, terug=false, v
 try{stem=localStorage.getItem('scc_gc_stem')==='1';}catch(e){}
 
 function bouw(){
-  const r=recipeById(pc.rid)||{};
+  const r=pourRecipe()||{};
   const dose=parseFloat(document.getElementById('f-dose').value)||r.dose||15;
   const temp=document.getElementById('f-temp').value||r.temp||'';
   const maling=(document.getElementById('f-grind').value||r.maling||'').trim();
   const water=pc.steps.length?(pc.steps[pc.steps.length-1].water||0):0;
   const om=r.houding==='omgekeerd';
-  S=pc.steps.map(x=>({t:+x.t||0,k:x.k||'giet',d:x.d||'',g:x.g?Math.round(+x.g):0,actie:apActie(x)}));
+  S=pc.steps.map(x=>({t:+x.t||0,k:x.k||'giet',d:x.d||'',g:Number(x.g)||0,actie:apActie(x)}));
   const pi=S.findIndex(s=>s.k==='pers');
   const ki=om?S.findIndex(s=>s.k==='keer'):-1;
   // water in de kamer (voor het drukken) en wat er in de kop komt (erna)
@@ -619,7 +619,7 @@ function maak(){
 }
 function openen(){
   if(!pc.steps.length)pourBuild();
-  if(!pc.steps.length){toast('no schedule yet — write a recipe first');return;}
+  if(!pourCheckSchedule(true))return;
   maak(); cache={};
   try{stem=localStorage.getItem('scc_gc_stem')==='1';}catch(e){}   // gedeeld met de andere coaches
   bouw();

@@ -526,10 +526,11 @@ function schaalGrammen(t,s){
     Math.round(parseFloat(String(n).replace(',','.'))*s)+' '+e);
 }
 // ratio: optioneel, de verhouding die je zelf in het formulier zette; anders die van het recept
-function recipeSteps(r,dose,hendels,ratio){
+function recipeSteps(r,dose,hendels,ratio,waterDecimal=false){
   if(!r)return [];
-  const water=Math.round((dose||r.dose)*(ratio>0?ratio:r.ratio));
-  const basis=Math.round((r.dose||dose||1)*r.ratio);   // waar de tekst voor geschreven is
+  const grams=(r.inlineSchedule||waterDecimal)?value=>Math.round(value*10)/10:Math.round;
+  const water=grams((dose||r.dose)*(ratio>0?ratio:r.ratio));
+  const basis=grams((r.dose||dose||1)*r.ratio);   // waar de tekst voor geschreven is
   const schaal=basis?water/basis:1;
   let st=(Array.isArray(r.stappen)?r.stappen:[]).map(x=>Object.assign({},x,{d:schaalGrammen(x.d,schaal)}));
   if(r.hendels&&hendels){
@@ -541,7 +542,7 @@ function recipeSteps(r,dose,hendels,ratio){
     const sterk=Math.max(0,Math.min(1,hendels.sterk==null?0.5:hendels.sterk));
     if(sterk<0.5){ st=st.filter(x=>x!==st[3]); st[2].p=0.70; st[3].p=1.00; }
   }
-  return st.map(x=>Object.assign({},x,{g:x.p?Math.round(water*x.p):0, water}));
+  return st.map(x=>Object.assign({},x,{g:x.p?grams(water*x.p):0, water}));
 }
 const TINTS=['--espresso','--aeropress','--v60','--chemex','--perculator'];
 // ingebouwde tekeningen om uit te kiezen per methode-soort

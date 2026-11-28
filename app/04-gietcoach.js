@@ -80,7 +80,7 @@ function droogVenster(stappen,sw){
   return [v,v];
 }
 function bouw(){
-  const r=recipeById(pc.rid)||{};
+  const r=pourRecipe()||{};
   const sw=isSwitch(pc.mid);
   const dose=parseFloat(document.getElementById('f-dose').value)||r.dose||15;
   const temp=document.getElementById('f-temp').value||r.temp||'';
@@ -90,7 +90,7 @@ function bouw(){
      kV:sw?0.6:0.2,droog:droogVenster(pc.steps,sw)};
   let vorige=0, klepVorige=null;
   S=pc.steps.map((x,i,a)=>{
-    const g=x.g?Math.round(+x.g):0;
+    const g=Number(x.g)||0;
     const st={t:+x.t||0,k:x.k||'giet',d:x.d||'',klep:x.klep||'',g,van:vorige};
     if(g){
       const gat=(a[i+1]?(+a[i+1].t||0):Infinity)-st.t;
@@ -622,7 +622,7 @@ function maak(){
 }
 function openen(){
   if(!pc.steps.length)pourBuild();
-  if(!pc.steps.length){toast('no schedule yet — write a recipe first');return;}
+  if(!pourCheckSchedule(true))return;
   maak(); cache={};
   try{stem=localStorage.getItem('scc_gc_stem')==='1';}catch(e){}   // gedeeld met de andere coaches
   bouw();

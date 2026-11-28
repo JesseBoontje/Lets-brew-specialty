@@ -178,7 +178,7 @@
   .di-goal .k{color:var(--ink-soft);font-size:14px;}
   .di-goal .v{font-size:26px;line-height:1.05;}
   .di-goal .v small{font-size:15px;color:var(--ink-soft);}
-  .di-goal .v-edit{font-family:'Caveat',cursive;font-weight:700;font-size:26px;line-height:1.05;color:var(--ink);background:transparent;border:none;border-bottom:1.5px dashed var(--line);width:66px;padding:0 0 1px;}
+  .di-goal .v-edit{font-family:'Caveat',cursive;font-weight:700;font-size:26px;line-height:1.05;color:var(--ink);background:transparent;border:none;border-bottom:1.5px dashed var(--line);display:block;min-height:44px;width:100%;padding:0 0 1px;}
   .di-goal .v-edit:focus{outline:none;border-bottom-color:var(--ink);}
   .di-goal .di-ai{color:var(--accent);font-size:18px;margin-top:2px;}
   .di-card{padding:14px 18px;margin-bottom:16px;}
@@ -1064,19 +1064,35 @@
   .pc-head .pc-n{font-size:23px;flex:none;}
   .pc-head .pc-sum{flex:1;min-width:0;color:var(--ink-soft);font-size:15px;line-height:1.25;}
   .pc-head .pc-arr{flex:none;color:var(--ink-soft);font-size:19px;transition:transform .15s;}
-  .pcard.op .pc-head .pc-arr{transform:rotate(90deg);}
-  .pcard.op .pc-head .pc-sum{display:none;}
+  .pcard.op .pc-head .pc-arr,.brew-section[open] .pc-head .pc-arr{transform:rotate(90deg);}
+  .pcard.op .pc-head .pc-sum,.brew-section[open] .pc-head .pc-sum{display:none;}
   .pc-body{display:none;padding:0 15px 14px;}
-  .pcard.op .pc-body{display:block;}
+  .pcard.op .pc-body,.brew-section[open] .pc-body{display:block;}
   .pc-body .field,.pc-body .field-row,.pc-body .ratio-row{margin-bottom:11px;}
   .pc-body>*:last-child{margin-bottom:0;}
+  .brew-section summary{list-style:none;}
+  .brew-section summary::-webkit-details-marker{display:none;}
+  .brew-gear-options{margin-top:10px;}
+  .brew-gear-options summary{min-height:44px;padding:9px 0;cursor:pointer;color:var(--ink-soft);}
+  #di-idea-card .di-goal{padding:0;margin-bottom:10px;background:none;}
   .pcard.klaar .pc-head .pc-n{color:var(--ink-soft);}
-  /* het schema zoals het in het receptenboek staat */
-  .pcs{display:flex;gap:10px;font-size:15px;color:var(--ink-soft);padding:2px 0;}
-  .pcs .t{width:44px;flex:none;font-variant-numeric:tabular-nums;}
-  .pcs .k{flex:1;min-width:0;}
-  .pcs .g{flex:none;}
-  .pcs-h{border-top:2px solid var(--line);filter:url(#wobble);padding-top:9px;margin-top:9px;}
+  .pc-schedule-heading,.pc-schedule-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+  .pc-schedule-heading{justify-content:space-between;margin-top:12px;}
+  .pc-schedule-heading h2{font-size:24px;margin:0;}
+  .pc-schedule-actions{margin:8px 0 16px;}
+  .pc-schedule-heading .lp,.pc-schedule-actions .lp{min-height:44px;}
+  #pc-pick{flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+  #pc-schema .pc-schedule-step{display:grid;grid-template-columns:minmax(52px,.85fr) minmax(68px,1.3fr) minmax(55px,1fr) 36px;
+    gap:5px 6px;margin-bottom:0;padding:10px 0;border-top:1px solid var(--line);}
+  .pc-schedule-step label{min-width:0;color:var(--ink-soft);font-size:14px;}
+  .pc-schedule-step input,.pc-schedule-step select{display:block;min-width:0;min-height:44px;text-overflow:ellipsis;}
+  .pc-schedule-step select{appearance:auto;padding-left:5px;padding-right:2px;}
+  .pc-schedule-step .r-x{min-height:44px;width:100%;padding:0;align-self:end;}
+  .pc-step-instruction{grid-column:1/-1;}
+  .pc-step-valve{grid-column:1/-1;}
+  #pc-schema-status{color:var(--ink);margin:8px 0;}
+  .pc-adjustments{margin-bottom:12px;}
+  .pc-adjustments summary{min-height:44px;padding-top:9px;cursor:pointer;color:var(--ink-soft);}
   /* getekende zetter */
   #pc-art{display:flex;justify-content:center;margin:2px 0 8px;}
   #pc-art svg{width:100%;max-width:210px;height:auto;fill:none;stroke:var(--ink);stroke-width:1.7;
@@ -1097,11 +1113,6 @@
     #pc-art svg #bw-fill{transition:none;}
   }
   /* pour coach */
-  .pc-naam{font-size:27px;line-height:1.05;margin:2px 2px 0;}
-  .pc-over{color:var(--ink-soft);font-size:16px;line-height:1.35;margin:2px 2px 0;}
-  .pc-links{display:flex;gap:16px;margin:7px 2px 2px;}
-  .pc-links a{color:var(--ink-soft);font-size:16px;cursor:pointer;
-    border-bottom:1.5px solid var(--line);}
   .pc-lever{margin-top:11px;}
   .pc-lever .pl-t{display:flex;justify-content:space-between;font-size:15px;color:var(--ink-soft);}
   .pc-lever input[type=range]{width:100%;margin:2px 0 0;accent-color:var(--accent-soft);}
