@@ -1853,3 +1853,17 @@ html.randen .sketch.rand-on{filter:none;}
 .grinder-scale summary{cursor:pointer;min-height:36px;padding:6px;}
 .grinder-scale label{display:block;margin-bottom:5px;}
 .grinder-scale input,.grinder-scale select{display:block;max-width:100%;min-height:40px;}
+
+.auth-panel{padding:16px 0 12px;color:var(--ink);}
+.auth-brand{width:104px;max-height:84px;object-fit:contain;object-position:left center;display:block;margin-bottom:10px;}
+.auth-panel h2{font-size:38px;line-height:1;margin:0 0 8px;}
+.auth-panel p{margin:7px 0 13px;line-height:1.35;}
+.auth-methods,.auth-fields{display:grid;gap:9px;min-width:0;}
+#acct-card .auth-provider,#acct-card .auth-primary{width:100%;min-height:48px;text-align:center;margin:0;}
+#acct-card .auth-provider:first-child,#acct-card .auth-primary{background:var(--accent-soft);color:var(--cream);}
+#acct-card .auth-provider:disabled{background:var(--card);color:var(--ink-soft);opacity:.78;cursor:default;}
+.auth-fields input{min-height:46px;width:100%;box-sizing:border-box;}
+.auth-text-btn{background:none;border:none;color:var(--ink);font:inherit;text-decoration:underline;cursor:pointer;min-height:44px;padding:4px 0;}
+.auth-passkey,.auth-privacy{margin:5px 0;}
+.auth-passkey summary,.auth-privacy summary{padding:10px 0;cursor:pointer;}
+.auth-feedback{border-left:2px solid var(--accent-soft);padding-left:8px;}

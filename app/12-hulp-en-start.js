@@ -83,9 +83,10 @@ function splashWacht(eerst){
 }
 window.addEventListener('DOMContentLoaded',()=>Promise.resolve(loadPromise).catch(()=>{}).then(async()=>{
   if(lbApiMode)return;
-  const eerst=typeof BrewWorkspace!=='undefined'?BrewWorkspace.initialPage():'home';
+  const eerst=acctInitialResult?'profile':typeof BrewWorkspace!=='undefined'?BrewWorkspace.initialPage():'home';
   await splashWacht(eerst);
   go(eerst);
+  if(acctInitialResult){setAccountAan();await acctHandleAuthResult();}
   try{randStart();}catch(e){}
   if(pendingQuickBrew){pendingQuickBrew=false;try{quickBrew();}catch{}}
   if(pendingBrewParam){const mid=decodeURIComponent(pendingBrewParam);pendingBrewParam=null;try{beginBrew(mid);}catch{}}

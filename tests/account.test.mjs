@@ -306,3 +306,76 @@ test('auth-routes gebruiken de STEM_LIMITER; site-worker stuurt door; zonder DB 
  assert.equal((await site.fetch(vraag('/api/auth/me',{method:'GET'}),{})).status,503);
  assert.equal((await site.fetch(vraag('/api/auth/nope',{method:'GET'}),env)).status,404);
 });
+
+test('email sign-up verifies an eight-digit code once and can link an existing passkey account',async()=>{
+ const messages=[];
+ const env={...omgeving(),AUTH_EMAIL_FROM:'login@example.com',EMAIL_LOGIN_KEY:'synthetic-test-key-long-enough-0123456789',EMAIL:{send:async mail=>messages.push(mail)}};
+ const call=async(action,body,cookie)=>lees(await accountRoute(vraag('/api/auth/methods/email/'+action,{body,cookie}),env));
+ const start=await call('start',{email:'test@example.com',create:true});
+ assert.equal(start.status,200,JSON.stringify(start.body));
+ const readCode=()=>messages.at(-1).text.match(/ is (\d{8})\./)[1];
+ const code=readCode();
+ assert.doesNotMatch(JSON.stringify(start.body),new RegExp(code));
+ assert.notEqual(env.DB.db.prepare('SELECT secret_hash FROM auth_requests').get().secret_hash,code);
+ assert.equal((await call('verify',{challenge:start.body.challenge,code:code==='00000000'?'00000001':'00000000'})).status,401);
+ const verify=await call('verify',{challenge:start.body.challenge,code});
+ assert.equal(verify.status,200,JSON.stringify(verify.body));
+ assert.match(verify.cookie,/SameSite=Strict/);
+ assert.equal((await call('verify',{challenge:start.body.challenge,code})).status,401);
+ assert.equal(tel(env,'users'),1);
+ const original=await registreer(env,'existing_passkey');
+ const current=koekje(original.cookie);
+ const link=await call('start',{email:'existing@example.com',link:true},current);
+ assert.equal(link.status,200,JSON.stringify(link.body));
+ assert.equal((await call('verify',{challenge:link.body.challenge,code:readCode()})).status,401);
+ const linked=await call('verify',{challenge:link.body.challenge,code:readCode()},current);
+ assert.equal(linked.status,200,JSON.stringify(linked.body));
+ assert.equal(linked.body.user.handle,'existing_passkey');
+ assert.equal(linked.cookie,null);
+ assert.equal(tel(env,'users'),2);
+ const signin=await call('start',{email:'existing@example.com'});
+ const returned=await call('verify',{challenge:signin.body.challenge,code:readCode()});
+ assert.equal(returned.body.user.handle,'existing_passkey');
+ assert.equal(tel(env,'users'),2);
+});
+
+test('Google and Apple callbacks require their browser state and a signed identity with the expected audience and nonce',async()=>{
+ const env={...omgeving(),GOOGLE_CLIENT_ID:'google-fixture',GOOGLE_CLIENT_SECRET:'google-test',APPLE_CLIENT_ID:'apple-fixture',APPLE_CLIENT_SECRET:'apple-test'};
+ const alg={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',modulusLength:2048,publicExponent:new Uint8Array([1,0,1])};
+ const pair=await crypto.subtle.generateKey(alg,true,['sign','verify']);
+ const key={...await crypto.subtle.exportKey('jwk',pair.publicKey),kid:'fixture',alg:'RS256'};
+ const encode=value=>b64u.enc(new TextEncoder().encode(JSON.stringify(value)));
+ const original=globalThis.fetch;
+ let claims;
+ globalThis.fetch=async(url,init)=>{
+  if(String(url).endsWith('/certs')||String(url).endsWith('/auth/keys'))return Response.json({keys:[key]});
+  assert.equal(init.body.get('grant_type'),'authorization_code');
+  assert.equal(init.body.has('code_verifier'),claims.aud==='google-fixture');
+  const input=encode({alg:'RS256',kid:'fixture'})+'.'+encode(claims);
+  const signature=await crypto.subtle.sign(alg,pair.privateKey,new TextEncoder().encode(input));
+  return Response.json({id_token:input+'.'+b64u.enc(signature)});
+ };
+ try{
+  for(const provider of ['google','apple']){
+   const start=await lees(await accountRoute(vraag('/api/auth/methods/'+provider+'/start',{body:{create:true}}),env));
+   assert.equal(start.status,200,JSON.stringify(start.body));
+   const search=new URL(start.body.url).searchParams;
+   assert.equal(search.has('code_challenge'),provider==='google');
+   const now=Math.floor(Date.now()/1000);
+   claims={iss:provider==='apple'?'https://appleid.apple.com':'https://accounts.google.com',aud:provider+'-fixture',nonce:search.get('nonce'),exp:now+120,iat:now,sub:'fixture-identity'};
+   const params=new URLSearchParams({state:search.get('state'),code:'fixture-code'});
+   const callback=ORIGIN+'/api/auth/methods/'+provider+'/callback';
+   const submit=async(cookie)=>{
+    const headers=cookie?{Cookie:cookie}:{};
+    return accountRoute(provider==='google'?new Request(callback+'?'+params,{headers}):
+     new Request(callback,{method:'POST',headers,body:params}),env);
+   };
+   assert.equal((await submit()).headers.get('Location'),'/?signin=error');
+   const ok=await submit(koekje(start.cookie));
+   assert.equal(ok.headers.get('Location'),'/?signin=ok');
+   assert.match(ok.headers.get('Set-Cookie'),/lb_s=/);
+   assert.equal((await submit(koekje(start.cookie))).headers.get('Location'),'/?signin=error');
+  }
+ }finally{globalThis.fetch=original;}
+ assert.equal(tel(env,'auth_identities'),2);
+});

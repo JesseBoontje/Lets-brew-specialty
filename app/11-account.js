@@ -109,7 +109,7 @@ async function acctApi(path,{method='POST',body}={}){
 function acctUitgelogd(){const s=acctSync0();s.user=null;clearTimeout(acctTimer);if(typeof volg!=='undefined'){volg.me=null;volg.feed=[];volg.geladen=false;}save();try{volgNav();}catch(e){}}
 /* Eén sync: alles sinds de vorige keer heen, en wat er online nieuw is terug. */
 async function acctSync(handmatig){
-  if(!featOn('account')||!acctIngelogd()||acctBezig)return false;
+  if(!featOn('account')||!acctIngelogd()||acctBezig||acctSwitchPending)return false;
   if(navigator.onLine===false){acctMelding='offline, will sync later';acctRender();return false;}
   acctBezig=true;acctMelding='syncing…';acctRender();
   const s=acctSync0(),merk=Date.now();
@@ -232,9 +232,126 @@ function acctWanneer(t){
   if(s<86400)return Math.round(s/3600)+' h ago';
   return new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 }
+const acctInitialResult=new URL(location.href).searchParams.get('signin');
+let acctSwitchPending=!!acctInitialResult;
+let acctMethods=null,acctMethodsPending=false,acctChoice='',acctEmailChallenge='',acctEmail='',acctMethodBusy=false,acctLink=false;
+const acctResultText={
+  missing:'No account uses this method. Choose Sign up, or use your passkey to link it.',
+  cancelled:'Sign-in cancelled.',
+  locked:'This account is locked.',
+  'link-conflict':'This method could not be linked. Check whether it already belongs to another account.',
+  error:'Sign-in could not be verified. Try again.'
+};
+function acctFetchMethods(){
+  if(acctMethods||acctMethodsPending)return;
+  acctMethodsPending=true;
+  acctApi('/api/auth/methods',{method:'GET'}).then(data=>{acctMethods=data;})
+    .catch(()=>{acctMethods={};}).finally(()=>{acctMethodsPending=false;acctRender();});
+}
+function acctMethodMode(mode){
+  if(acctMethodBusy)return;
+  acctChoice=mode;acctEmailChallenge='';acctEmail='';acctMelding='';
+  if(mode!=='link')acctLink=false;
+  acctRender();
+}
+function acctCancelLink(){acctMethodMode('');}
+function acctLinkMethods(){acctLink=true;acctChoice='link';acctEmailChallenge='';acctMelding='';acctRender();}
+function acctChooseEmail(){
+  if(acctMethodBusy||!acctMethods?.email)return;
+  acctChoice=acctLink?'link-email':acctChoice==='signup'?'signup-email':'email';
+  acctMelding='';acctRender();document.getElementById('acct-email')?.focus();
+}
+async function acctMethodStart(provider){
+  if(acctMethodBusy||!acctMethods?.[provider])return;
+  if(provider==='email'){
+    const field=document.getElementById('acct-email');
+    if(!field?.reportValidity())return;
+    acctEmail=field.value.trim();
+  }
+  acctMethodBusy=true;acctMelding='';
+  const create=acctChoice.startsWith('signup');
+  try{
+    const data=await acctApi('/api/auth/methods/'+provider+'/start',{body:{create,link:acctLink,email:provider==='email'?acctEmail:undefined}});
+    if(provider==='email')acctEmailChallenge=data.challenge;
+    else{
+      const url=new URL(data.url);
+      if(url.origin!==(provider==='google'?'https://accounts.google.com':'https://appleid.apple.com'))throw Error('Invalid sign-in destination.');
+      location.assign(url.href);return;
+    }
+  }catch(e){acctMelding=e.message;}
+  finally{acctMethodBusy=false;acctRender();}
+  if(acctEmailChallenge)document.getElementById('acct-email-code')?.focus();
+}
+async function acctUseNewSession(user){
+  const previous=acctSync0().lastHandle;
+  if(previous&&previous!==user.handle&&
+      !confirm('Sync the beans and brews on this device with '+user.handle+'? This device was previously linked to '+previous+'.')){
+    await acctApi('/api/auth/logout',{body:{}}).catch(()=>{});
+    acctUitgelogd();
+    return false;
+  }
+  acctChoice='';acctEmailChallenge='';acctEmail='';acctMelding='';acctLink=false;acctSwitchPending=false;
+  acctNaInloggen(user);
+  return true;
+}
+async function acctConfirmCode(){
+  if(acctMethodBusy||!acctEmailChallenge)return;
+  const field=document.getElementById('acct-email-code');
+  if(!field?.reportValidity())return;
+  const code=field.value.trim();
+  acctMethodBusy=true;
+  try{
+    const data=await acctApi('/api/auth/methods/email/verify',{body:{challenge:acctEmailChallenge,code}});
+    if(acctLink){acctLink=false;acctChoice='';acctEmailChallenge='';acctMelding='Email connected to your account.';}
+    else if(await acctUseNewSession(data.user))toast('Signed in as '+data.user.handle);
+  }catch(e){acctMelding=e.message;}
+  finally{acctMethodBusy=false;acctRender();}
+}
+async function acctHandleAuthResult(){
+  if(!acctInitialResult)return;
+  const url=new URL(location.href);url.searchParams.delete('signin');history.replaceState(history.state,'',url);
+  if(acctInitialResult==='ok'){
+    try{
+      const data=await acctApi('/api/auth/me',{method:'GET'});
+      if(data.user&&await acctUseNewSession(data.user))toast('Signed in as '+data.user.handle);
+    }catch{acctMelding='Sign-in could not be completed. Try again.';}
+  }else acctMelding=acctInitialResult==='linked'?'Sign-in method connected.':acctResultText[acctInitialResult]||acctResultText.error;
+  acctSwitchPending=false;acctRender();
+}
+function acctSignInPanel(){
+  acctFetchMethods();
+  const signup=acctChoice.startsWith('signup');
+  const title=acctLink?'Add a sign-in method':signup?'Start your coffee notebook':'Back to your brews';
+  const button=(provider,label,action)=>'<button type="button" class="profile-btn auth-provider" '+(acctMethodBusy||!acctMethods?.[provider]?'disabled ':'')+'onclick="'+action+'">'+label+'</button>';
+  const email=acctChoice.endsWith('email');
+  const back=acctLink?"acctMethodMode('')":signup?"acctMethodMode('signup')":"acctMethodMode('')";
+  let fields='';
+  if(email&&acctEmailChallenge){
+    fields='<form class="auth-fields" onsubmit="event.preventDefault();acctConfirmCode()">'+
+      '<p>Check your inbox for an eight-digit code.</p><label for="acct-email-code">Sign-in code</label>'+
+      '<input id="acct-email-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required>'+
+      '<button type="submit" class="profile-btn auth-primary" '+(acctMethodBusy?'disabled':'')+'>Verify code</button></form>';
+  }else if(email){
+    fields=`<form class="auth-fields" onsubmit="event.preventDefault();acctMethodStart('email')">`+
+      '<label for="acct-email">Email address</label><input id="acct-email" type="email" autocomplete="email" required maxlength="254" value="'+esc(acctEmail)+'">'+
+      '<button type="submit" class="profile-btn auth-primary" '+(acctMethodBusy?'disabled':'')+'>Send sign-in code</button></form>';
+  }else{
+    fields='<div class="auth-methods">'+button('email','Continue with email','acctChooseEmail()')+
+      button('google','Continue with Google',"acctMethodStart('google')")+
+      button('apple','Continue with Apple',"acctMethodStart('apple')")+'</div>';
+    if(acctMethods&&Object.keys(acctMethods).filter(key=>acctMethods[key]).length<3)
+      fields+='<p class="set-d">Some sign-in methods are still being set up.</p>';
+  }
+  const switcher=email?'<button type="button" class="auth-text-btn" onclick="'+back+'">Choose another method</button>':
+    !acctLink?`<button type="button" class="auth-text-btn" onclick="acctMethodMode('${signup?'':'signup'}')">${signup?'Back to sign in':'New here? Sign up'}</button>`:
+      '<button type="button" class="auth-text-btn" onclick="acctCancelLink()">Back to account</button>';
+  return '<section class="auth-panel"><img class="auth-brand" src="logo.png" alt="Lets Brew">'+
+    '<h2 class="hand">'+title+'</h2><p>'+(acctLink?'Use this method on your existing Lets Brew account.':'Keep your beans and brews with you across devices.')+'</p>'+
+    fields+switcher+(acctMelding?'<p class="auth-feedback" role="status">'+esc(acctMelding)+'</p>':'')+'</section>';
+}
 const ACCT_PRIVACY='<b>what is online:</b> a copy of your beans, brews, gear, own recipes and dial-in attempts. Photos stay on this phone, unless you turn on follow & feed: then a smaller copy goes online for the people who may see it; photos already online stay there until you delete the bean or brew, or your account. '+
   '<b>where:</b> Cloudflare, in the EU. '+
-  '<b>private:</b> price and your own notes are never shown to anyone else — also not later, when you share. No password and no email: your iPhone keeps the key in iCloud Keychain. '+
+  '<b>private:</b> price and your own notes are never shown to anyone else — also not later, when you share. Your sign-in method verifies access to your private account. '+
   '<b>delete:</b> the button below removes your account and everything online at once. This phone keeps its own copy.';
 function acctRender(){
   const card=document.getElementById('acct-card');if(!card)return;
@@ -251,29 +368,28 @@ function acctRender(){
       '<div class="set-d" id="acct-status">last sync: '+esc(acctWanneer(s.last))+(acctMelding?' · '+esc(acctMelding):'')+'</div>'+
       '<button class="profile-btn acct-hoofd" id="acct-sync" onclick="acctSync(true)"'+(acctBezig?' disabled':'')+'>sync now</button>'+
       '<div class="set-d acct-privacy">'+ACCT_PRIVACY+'</div>'+
+      (acctLink?acctSignInPanel():'<button class="profile-btn" onclick="acctLinkMethods()">add a sign-in method</button>')+
       '<button class="profile-btn" onclick="acctLogout()">sign out on this phone</button>'+
       '<button class="profile-btn acct-wis" id="acct-wis" onclick="acctWis()">delete account and everything online</button>'+uit;
     return;
   }
   if(s.later&&!acctNieuw){
     body.innerHTML='<div class="set-d">not signed in. Everything stays on this phone.</div>'+
-      '<button class="profile-btn" onclick="acctSync0().later=false;acctRender()">sign in with Face ID</button>'+uit;
+      '<button class="profile-btn" onclick="acctSync0().later=false;acctRender()">sign in</button>'+uit;
     return;
   }
-  body.innerHTML='<div class="set-d" style="margin:2px 0 10px">Keep your beans and brews safe, on every device.</div>'+
-    '<button class="profile-btn acct-hoofd" id="acct-login" onclick="acctLogin()">sign in with Face ID</button>'+
-    (acctNieuw
-      ?'<div class="field" style="margin-top:6px"><label for="acct-handle">pick a name (3–20: a–z, 0–9, _)</label><input id="acct-handle" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. jesse_brews" onkeydown="if(event.key===\'Enter\')acctRegister()"></div>'+
-       '<button class="profile-btn" id="acct-maak" onclick="acctRegister()">create account with Face ID</button>'
-      :'<button class="profile-btn" id="acct-nieuw" onclick="acctNieuw=true;acctRender()">new here? create an account</button>')+
-    '<button class="profile-btn acct-later" onclick="acctNieuw=false;acctLater()">not now, keep it on this phone</button>'+
-    (acctMelding?'<div class="set-d">'+esc(acctMelding)+'</div>':'')+
-    '<div class="set-d" style="font-size:14px">No password. Your iPhone keeps the key in iCloud Keychain.</div>'+
-    '<div class="set-d acct-privacy">'+ACCT_PRIVACY+'</div>'+uit;
+  body.innerHTML=acctSignInPanel()+
+    '<div class="auth-passkey"><button class="profile-btn acct-hoofd" id="acct-login" onclick="acctLogin()">Sign in with a passkey</button>'+
+    (acctNieuw?'<div class="field"><label for="acct-handle">Pick an account name</label><input id="acct-handle" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. jesse_brews"></div>'+
+      '<button class="profile-btn" id="acct-maak" onclick="acctRegister()">Create account with a passkey</button>':
+      '<button class="profile-btn" id="acct-nieuw" onclick="acctNieuw=true;acctRender()">Create a passkey account</button>')+
+    '</div><button class="profile-btn acct-later" onclick="acctNieuw=false;acctLater()">not now, keep it on this phone</button>'+
+    '<details class="auth-privacy"><summary>Privacy</summary><div class="set-d acct-privacy">'+ACCT_PRIVACY+'</div></details>'+uit;
 }
 /* bij openen: vingerafdrukken vastleggen en, als je ingelogd bent, meteen syncen */
 function acctStart(){
   if(!acctFp)acctFp=acctVingers();
+  if(acctInitialResult)return;
   if(featOn('account')&&acctIngelogd()){acctSync();if(typeof acctMeHaal==='function')acctMeHaal();}
 }
 window.addEventListener('online',()=>{if(featOn('account')&&acctIngelogd())acctSync();});

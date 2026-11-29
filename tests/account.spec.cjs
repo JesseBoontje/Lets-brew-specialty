@@ -38,7 +38,7 @@ test('account card hides behind the flag; Face ID account, sync, sign out and in
  await page.evaluate(()=>toggleFeature('account'));
  const kaart=page.locator('#acct-card');
  await expect(kaart).toBeVisible();
- await expect(kaart.locator('#acct-login')).toHaveText('sign in with Face ID');
+ await expect(kaart.locator('#acct-login')).toHaveText('Sign in with a passkey');
  await expect(kaart).toContainText('not now, keep it on this phone');
  await expect(kaart).toContainText('Cloudflare, in the EU');
  // knoppen in de huisstijl: inkt (of crème op de gevulde), geen blauwe systeemkleur
@@ -155,4 +155,26 @@ test('sync on the phone: a tombstone keeps a deleted record away, signed-out del
  await expect.poll(()=>verzoeken.length,{timeout:12000}).toBeGreaterThan(voor+1);
  expect(verzoeken.at(-1).changes.some(c=>c.id==='tussendoor')).toBe(true);
  expect(verzoeken.at(-1).changes.some(c=>c.id==='te-groot')).toBe(true);
+});
+
+test('Lets Brew shows available sign-in methods and verifies an email sign-up in the account card',async({page,context})=>{
+ const mail=[];
+ const env={DB:nep.nepD1(),AUTH_ORIGIN:'http://localhost:4175',AUTH_EMAIL_FROM:'login@example.com',
+  EMAIL_LOGIN_KEY:'synthetic-browser-fixture-0123456789',EMAIL:{send:async message=>mail.push(message)},
+  GOOGLE_CLIENT_ID:'google-fixture',GOOGLE_CLIENT_SECRET:'fixture'};
+ await open(page,context,env);
+ await page.evaluate(()=>{go('profile');toggleFeature('account');});
+ const card=page.locator('#acct-card');
+ await expect(card.getByRole('button',{name:'Continue with Google'})).toBeEnabled();
+ await expect(card.getByRole('button',{name:'Continue with Apple'})).toBeDisabled();
+ await expect(card.locator('#acct-login')).toBeVisible();
+ await card.getByRole('button',{name:'New here? Sign up'}).tap();
+ await card.getByRole('button',{name:'Continue with email'}).tap();
+ await card.getByLabel('Email address').fill('test@example.com');
+ await card.getByRole('button',{name:'Send sign-in code'}).tap();
+ await expect(card.getByLabel('Sign-in code')).toBeVisible();
+ await card.getByLabel('Sign-in code').fill(mail[0].text.match(/ is (\d{8})\./)[1]);
+ await card.getByRole('button',{name:'Verify code'}).tap();
+ await expect(card).toContainText(/signed in as brew_/);
+ await expect(card.getByRole('button',{name:'add a sign-in method'})).toBeVisible();
 });
