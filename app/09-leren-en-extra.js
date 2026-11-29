@@ -868,6 +868,7 @@ const CUP_PHASES=[
   {title:'Taste again · cooler', flag:'round 2 of 3', next:'taste near room temperature', action:'Cooler round done', text:'Let the cups cool further, then compare sweetness, texture and what lingers after each sip.'},
   {title:'Taste once more · cool', flag:'round 3 of 3', next:'review your notes', action:'Finish & review notes', text:'When the cups are below body temperature, taste all of them again. Compare what changed as they cooled and note your overall impression.'}
 ];
+const CUP_POUR={title:'Pour to the rim',flag:'93 °C',next:'let the crust form',text:'Pour over the grounds and fill each cup to its rim. Move quickly from one cup to the next.'};
 const CUP_BREAK={title:'Break the crust',flag:'aim for 4:00',next:'skim the surface',text:'Stir the surface about three times per cup and smell the aroma released. Rinse the spoon between cups.'};
 function newCup(size=200){
   return {stage:'setup',picks:[],order:[],size,phase:0,t0:null,timer:null,breakDue:false,notes:{},scores:{},saved:false};
@@ -881,11 +882,12 @@ function cupReset(){
 }
 function cupDose(){return (cup.size*8.25/150).toFixed(1);}
 function cupLabels(){return CUP_LABELS.slice(0,cup.order.length);}
-function cupBowlSVG(){
+function cupSceneSVG(){
   return `<svg viewBox="0 0 260 168" aria-hidden="true" class="cup-draw">
     <g class="cup-ground">
       <path d="M24 145 Q60 149 111 146 T234 144 M44 149 Q110 151 171 147 T223 147"/>
     </g>
+    <g class="cup-bowl">
     <g id="cup-steam" class="cup-steam" hidden>
       <path d="M94 48 C84 35 105 30 98 17 M125 43 C115 32 134 22 126 7 M155 48 C148 36 166 30 159 16"/>
       <path d="M97 42 C94 35 104 28 101 22 M128 35 Q133 24 130 18"/>
@@ -907,6 +909,22 @@ function cupBowlSVG(){
     <g id="cup-spoon" class="cup-ink" hidden>
       <path class="cup-fill" d="M173 73 C192 58 211 39 228 21 Q233 16 237 18 Q241 21 234 29 L188 77 C186 87 171 94 164 89 C157 84 162 77 173 73Z"/>
       <path d="M178 76 C168 76 160 84 168 87 Q176 90 185 79 M190 70 Q217 43 231 24"/>
+    </g>
+    <g class="cup-ripple"><path d="M116 81 Q130 84 143 80 M108 83 Q128 89 150 82"/></g>
+    <g class="cup-loose"><path d="M143 77 l9 -2 m-5 4 l13 -4 m-4 6 l12 -4 m-21 7 l10 -3"/></g>
+    </g>
+    <g class="cup-stream">
+      <path d="M147 32 C161 37 145 76 162 94"/>
+      <path d="M148 33 C162 39 147 77 164 94"/>
+    </g>
+    <g class="cup-server">
+      <g transform="translate(147 32) scale(-.52 .52) translate(-101 -248)">
+        <defs><clipPath id="cup-server-glass"><path d="M115 250 L230 250 Q234 292 239 318 Q242 346 213 347 Q172 353 130 347 Q102 342 106 318 Q111 284 115 250Z"/></clipPath></defs>
+        <g clip-path="url(#cup-server-glass)">
+          <g class="cup-server-water"><path d="M110 294 Q168 287 236 294 M120 297 Q164 294 230 298 M136 322 Q174 317 207 320"/></g>
+        </g>
+        ${GC_SERVER_LINES}
+      </g>
     </g>
   </svg>`;
 }
@@ -948,7 +966,7 @@ function cupPrepHTML(){
 function cupCoachHTML(){
   return `<div class="cup-coach">
     <div class="cup-coach-sub">${cupLabels().join(' · ')} <span>${cupDose()} g · ${cup.size} mL · 93 °C</span></div>
-    <div class="coach-art">${cupBowlSVG()}</div>
+    <div class="coach-art">${cupSceneSVG()}</div>
     <div class="coach-clock"><span class="hand" id="cup-t">0:00</span></div>
     <div class="coach-ruler" aria-hidden="true">
       <span>0:00</span><div class="coach-track"><span class="coach-progress" id="cup-progress"></span>
@@ -1079,20 +1097,24 @@ function cupPaint(){
   const track=document.getElementById('cup-progress');
   if(track.style.width!==progress)track.style.width=progress;
   const waiting=cup.phase===1&&!cup.breakDue;
+  const scene=cup.phase===0?'ready':waiting?(elapsed<8?'pour':'steep'):
+    cup.phase===1?'break':cup.phase===2?'skim':'taste';
   const countdown=document.getElementById('cup-countdown');
-  const timeLeft=waiting?'in '+pourFmt(remaining):'';
+  const timeLeft=scene==='steep'?'in '+pourFmt(remaining):'';
   if(countdown.textContent!==timeLeft)countdown.textContent=timeLeft;
-  const key=cup.phase+':'+cup.breakDue;
+  const drawing=document.querySelector('.cup-draw');
+  if(drawing.dataset.scene!==scene)drawing.dataset.scene=scene;
+  const key=cup.phase+':'+scene;
   if(clock.dataset.phase===key)return;
   clock.dataset.phase=key;
   const phase=CUP_PHASES[cup.phase];
-  const moment=cup.phase===1&&cup.breakDue?CUP_BREAK:phase;
+  const moment=scene==='pour'?CUP_POUR:scene==='break'?CUP_BREAK:phase;
   document.getElementById('cup-action').textContent=moment.title;
   document.getElementById('cup-flag').textContent=moment.flag;
   document.getElementById('cup-detail').textContent=moment.text;
   document.getElementById('cup-next').textContent='next · '+moment.next;
   const action=document.getElementById('cup-next-action');
-  action.textContent=waiting?'Steeping…':phase.action;
+  action.textContent=scene==='pour'?'Pouring…':waiting?'Steeping…':phase.action;
   action.disabled=waiting;
   document.getElementById('cup-dry').toggleAttribute('hidden',cup.phase!==0);
   document.getElementById('cup-steam').toggleAttribute('hidden',cup.phase<1||cup.phase>2);
