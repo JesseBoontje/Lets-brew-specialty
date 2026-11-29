@@ -856,264 +856,263 @@ function laInit(){
 }
 
 /* ---------------- cupping session ---------------- */
-/* Mechanica volgt SCA-102 (sample preparation & cupping mechanics):
-   8,25 g per 150 ml, medium-grof gemalen, water van 93 °C, vier minuten
-   staan, korst breken met drie roerbewegingen, afschuimen, slurpen vanaf
-   ~71 °C en nog eens terwijl het afkoelt.
-   De acht scoresecties volgen de CVA affective assessment (SCA-104, 2024),
-   die sinds november 2024 de 100-puntsvorm uit 2004 vervangt. */
-const CUP_SECTIONS=[
-  {k:'fragrance', n:'geur',          e:'fragrance', d:'de droge maling, vóór het water'},
-  {k:'aroma',     n:'aroma',         e:'aroma',     d:'de natte geur, precies bij het breken'},
-  {k:'flavour',   n:'smaak',         e:'flavour',   d:'wat je proeft als je slurpt'},
-  {k:'aftertaste',n:'nasmaak',       e:'aftertaste',d:'wat achterblijft, en hoe lang'},
-  {k:'acidity',   n:'zuur',          e:'acidity',   d:'de helderheid — de kwaliteit, niet de hoeveelheid'},
-  {k:'sweetness', n:'zoet',          e:'sweetness', d:'rijpheid, de volheid van de suiker'},
-  {k:'mouthfeel', n:'mondgevoel',    e:'mouthfeel', d:'gewicht en textuur op je tong'},
-  {k:'overall',   n:'totaalindruk',  e:'overall',   d:'je eigen indruk, als geheel'},
-];
-const CUP_STEPS=[
-  {t:null,n:'ruik de droge maling',   d:'neus in de kom vóór het water. dit is fragrance — scoor het nu, het komt niet meer terug.'},
-  {t:0,   n:'giet alle kommen tegelijk vol', d:'93 °C, recht op de maling, tot de rand. start de klok.'},
-  {t:240, n:'breek de korst',         d:'neus vlak boven de kom, drie keer roeren, diep inademen. dit is aroma.'},
-  {t:270, n:'schuim af',              d:'twee lepels, van weerszijden over het oppervlak. schuim en drijvende maling eraf.'},
-  {t:480, n:'eerste slurp · ~71 °C',  d:'slurp hard, zodat het verneveld over je hele tong slaat. smaak, zuur en mondgevoel lezen hier het best.'},
-  {t:720, n:'proef opnieuw, lauwer',  d:'zoet en eventuele fouten komen pas nu boven. nasmaak en totaalindruk horen bij deze ronde.'},
-];
+const CUP_SCA='https://sca.coffee/s/AW_SCA-102_Sample-Preparation_281024_Secured.pdf';
+const CUP_BREAK_AT=240;
 const CUP_LABELS=['A','B','C','D'];
-let cup={picks:[],order:[],stage:0,scores:{},notes:{},size:200,t0:0,timer:null,el:0,open:false};
-
+const CUP_SECTIONS=['Fragrance','Aroma','Flavor','Aftertaste','Acidity','Sweetness','Mouthfeel','Overall'];
+const CUP_PHASES=[
+  {title:'Smell the dry grounds', flag:'before pouring', next:'steep', action:'Pour & start', text:'Smell each cup and jot down the dry fragrance. Start the clock with the first pour. Fill every cup to its rim in quick succession.'},
+  {title:'Let the crust form', flag:'until 4:00', next:'break the crust', action:'Crusts broken', text:'Smell the wet grounds without disturbing the crust. The coach signals the break at 4:00.'},
+  {title:'Skim the surface', flag:'after the break', next:'taste warm', action:'All cups skimmed', text:'Once all crusts are broken, sweep off foam and floating grounds with one or two spoons. Rinse between cups.'},
+  {title:'First taste · warm', flag:'round 1 of 3', next:'taste cooler', action:'Warm round done', text:'Wait for the cups to cool to about 70 °C or cooler. Without a thermometer, wait until a small spoonful feels comfortable to sip. Compare flavor, acidity and mouthfeel.'},
+  {title:'Taste again · cooler', flag:'round 2 of 3', next:'taste near room temperature', action:'Cooler round done', text:'Let the cups cool further, then compare sweetness, texture and what lingers after each sip.'},
+  {title:'Taste once more · cool', flag:'round 3 of 3', next:'review your notes', action:'Finish & review notes', text:'When the cups are below body temperature, taste all of them again. Compare what changed as they cooled and note your overall impression.'}
+];
+const CUP_BREAK={title:'Break the crust',flag:'aim for 4:00',next:'skim the surface',text:'Stir the surface about three times per cup and smell the aroma released. Rinse the spoon between cups.'};
+function newCup(size=200){
+  return {stage:'setup',picks:[],order:[],size,phase:0,t0:null,timer:null,breakDue:false,notes:{},scores:{},saved:false};
+}
+let cup=newCup();
 function cupReset(){
-  cupStopClock();
-  cup={picks:[],order:[],stage:0,scores:{},notes:{},size:cup.size||200,t0:0,timer:null,el:0,open:false};
+  if(cup.stage==='coach'&&cup.t0!==null&&!confirm('Start over and clear this cupping session?'))return;
+  clearInterval(cup.timer);
+  cup=newCup(cup.size);
+  cupShow('setup');
 }
-function cupDose(){return Math.round(cup.size*8.25/150*10)/10;}
-function cupFmt(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-
-/* --- de tekening: kom met korst, lepel en stoom --- */
+function cupDose(){return (cup.size*8.25/150).toFixed(1);}
+function cupLabels(){return CUP_LABELS.slice(0,cup.order.length);}
 function cupBowlSVG(){
-  return `<div class="cup-draw"><svg viewBox="0 0 240 150">
-    <g class="cup-steam">
-      <path d="M92 34 C86 26 96 21 90 11"/>
-      <path d="M120 30 C114 21 124 16 118 6"/>
-      <path d="M148 34 C142 26 152 21 146 11"/>
+  return `<svg viewBox="0 0 260 168" aria-hidden="true" class="cup-draw">
+    <g class="cup-ground">
+      <path d="M24 145 Q60 149 111 146 T234 144 M44 149 Q110 151 171 147 T223 147"/>
     </g>
-    <g id="cup-crust">
-      <path d="M62 60 C73 44 95 37 120 37 C147 37 169 45 180 59"/>
-      <path d="M180 58 C161 72 78 72 61 58" opacity="0.8"/>
-      <path d="M74 53 C79 49 84 52 89 47 M97 45 C102 41 107 44 112 40 M122 42 C127 38 132 41 137 38 M147 44 C152 40 157 44 162 41 M84 62 C89 58 94 61 99 57 M110 60 C115 56 120 59 125 56 M136 61 C141 57 146 60 151 57 M162 55 C167 51 171 54 175 51" opacity="0.5"/>
+    <g id="cup-steam" class="cup-steam" hidden>
+      <path d="M94 48 C84 35 105 30 98 17 M125 43 C115 32 134 22 126 7 M155 48 C148 36 166 30 159 16"/>
+      <path d="M97 42 C94 35 104 28 101 22 M128 35 Q133 24 130 18"/>
     </g>
-    <g id="cup-liquid" style="display:none">
-      <path d="M64 62 C84 55 156 55 177 61 C156 70 82 70 63 61"/>
-      <path d="M80 64 C100 68 140 68 160 63" opacity="0.4"/>
+    <path class="cup-fill" d="M48 83 C40 62 86 55 130 56 C170 56 219 63 214 83 C208 117 190 136 159 143 Q130 149 102 142 C74 134 55 113 48 83Z"/>
+    <g id="cup-dry" class="cup-coffee">
+      <path d="M76 89 Q89 77 101 80 Q111 72 124 78 T147 79 Q172 75 186 87"/>
+      <path d="M83 88 l9 -4 m4 5 l7 -4 m4 -3 l6 -2 m0 9 l12 -4 m3 3 l6 -2 m6 -4 l8 2 m4 5 l8 -4 m4 0 l7 2"/>
     </g>
-    <g class="cup-rim">
-      <path d="M60 54 C78 44 162 44 180 54 C188 62 176 74 120 78 C64 79 52 70 57 59 C59 55 64 52 71 49"/>
-      <path d="M66 51 C88 42 156 43 178 52 C186 61 170 73 118 77 C66 77 50 68 56 57" opacity="0.6"/>
-      <path d="M55 63 C60 92 74 112 96 120 M185 63 C180 92 166 112 144 120 M93 118 C112 125 131 125 148 117"/>
-      <path d="M72 128 C110 135 153 134 174 126" opacity="0.5"/>
-      <path d="M78 131 C112 137 150 136 168 130" opacity="0.3"/>
+    <g id="cup-crust" class="cup-coffee" hidden>
+      <path class="cup-crust-fill" d="M54 77 C78 65 97 67 111 63 Q128 60 145 64 C166 62 196 70 207 77 C189 93 72 95 54 77Z"/>
+      <path d="M63 77 l11 -4 m1 9 l20 -8 m-5 13 l13 -6 m3 -4 l17 -8 m-12 17 l15 -7 m6 3 l21 -11 m-9 16 l22 -10 m2 8 l15 -7 m7 3 l9 -4"/>
     </g>
-    <g id="cup-spoon">
-      <path d="M199 20 C188 33 173 48 159 61"/>
-      <path d="M159 58 C167 55 172 62 166 69 C158 73 149 69 152 62 C154 58 156 57 160 59"/>
+    <g id="cup-liquid" class="cup-coffee" hidden>
+      <path class="cup-liquid-fill" d="M55 80 C79 66 181 66 206 79 C183 100 75 99 55 80Z"/>
+      <path d="M71 80 C101 75 159 74 190 80 M84 90 Q127 95 174 89 M109 82 Q128 79 151 81"/>
     </g>
-  </svg></div>`;
+    <image href="cupping-bowl.png" width="260" height="168" />
+    <g id="cup-spoon" class="cup-ink" hidden>
+      <path class="cup-fill" d="M173 73 C192 58 211 39 228 21 Q233 16 237 18 Q241 21 234 29 L188 77 C186 87 171 94 164 89 C157 84 162 77 173 73Z"/>
+      <path d="M178 76 C168 76 160 84 168 87 Q176 90 185 79 M190 70 Q217 43 231 24"/>
+    </g>
+  </svg>`;
 }
-
-/* --- uitleg: wat cupping is en waarom het zo gaat --- */
 function cupExplainHTML(){
-  return `<button class="cup-ex-t" onclick="cup.open=!cup.open;renderCupping()">
-      <svg viewBox="0 0 24 24" class="acic"><path d="M11.5 3.4 Q17.2 3.2 17.8 8.4 Q18.2 11.6 15.7 13.8 Q15 14.4 14.9 16.3 M15 16 Q12 16.6 9.1 16.1 M9.3 16.3 Q9 14.2 8.3 13.6 Q5.8 11.4 6.2 8.2 Q6.8 3.3 12.5 3.6"/><path d="M9.7 18.4 Q12 18.9 14.3 18.4 M10.3 20.5 Q12 21 13.8 20.5" opacity="0.7"/></svg>
-      <span>How cupping works</span><span class="ll-arr">${cup.open?'▾':'▸'}</span></button>
-    <div class="cup-ex ${cup.open?'':'hidden'}">
-      <div class="lesson sketch soft"><h3>Why cup?</h3>
-        <p>Bij cupping zet je koffie zonder techniek. Geen filter, geen druk, geen giettechniek — alleen maling, water en tijd, voor elke kom exact hetzelfde. Daardoor is het enige verschil dat je proeft de boon zelf. Dat is precies waarom de hele keten het zo doet: de boer, de brander en de inkoper vergelijken langs dezelfde lat.</p>
-        <p>Thuis is de winst dubbel. Je leert je bonen kennen, én je leert je eigen tong kennen. Blind proeven haalt het etiket weg: geen prijs, geen herkomst, geen verwachting. Wat overblijft is wat je werkelijk lekker vindt.</p></div>
-      <div class="lesson sketch"><h3>The recipe (SCA-102)</h3>
-        <p>De verhouding is <b>8,25 g per 150 ml</b> — ongeveer 1:18. Maal <b>medium-grof</b>, iets grover dan filter, en voor alle kommen op precies dezelfde stand. Water van <b>93 °C</b>, vers en zacht. Weeg alles, ook het water: de hele oefening staat of valt met gelijke omstandigheden.</p>
-        <p>Professioneel zet men vijf kommen per koffie, om te zien of de partij overal hetzelfde smaakt. Thuis is één kom per boon genoeg; twee als je wilt controleren of je eigen werk consistent is.</p></div>
-      <div class="lesson sketch soft"><h3>How it runs</h3>
-        <p><b>Voor het water</b> ruik je de droge maling. Dat is <i>fragrance</i>, en die is daarna weg.</p>
-        <p><b>0:00</b> giet je alle kommen tegelijk vol en start je de klok. De koffie drijft boven en vormt een korst.</p>
-        <p><b>4:00</b> breek je de korst: neus vlak boven de kom, drie keer roeren, diep inademen. Die stoot geur is <i>aroma</i>, het mooiste moment van de sessie.</p>
-        <p><b>Daarna</b> schuim je af met twee lepels, van weerszijden over het oppervlak.</p>
-        <p><b>Vanaf ±8 minuten</b>, rond 71 °C, slurp je. Hard, zodat de koffie verneveld over je hele tong slaat. Proef opnieuw terwijl het afkoelt: zuur en zoet laten zich op verschillende temperaturen zien, en fouten komen pas lauw boven.</p></div>
-      <div class="lesson sketch"><h3>Scoring</h3>
-        <p>De SCA verving in november 2024 het oude 100-puntsformulier uit 2004 door de <b>Coffee Value Assessment</b>. Die splitst beschrijven (wát je proeft) van waarderen (hoe goed je het vindt). Dit scherm volgt het waarderende deel: acht secties, elk van 1 tot 9, waarbij 5 neutraal is — niet lekker, niet vies.</p>
-        <p>De officiële omrekening naar honderd punten doet de SCA met een eigen rekenhulp; <b>80 punten of meer</b> heet specialty, 85+ excellent, 90+ outstanding. Het cijfer dat je hier ziet is je eigen voorkeursscore, geen SCA-keuring. Voor thuis is dat ook het enige dat telt: welke boon wil jij morgen weer.</p></div>
-    </div>`;
+  return `<details class="cup-ex"><summary>How cupping works</summary>
+    <p>Compare coffees brewed side by side. For a home comparison, use one identical heatproof cup per coffee, the same grind setting and the same water. Try a little coarser than your usual paper-filter grind.</p>
+    <p>SCA‑102 calls for 8.25 g per 150 mL of cup capacity and water at 93 ± 3 °C. Break the crust after 3–5 minutes, then skim. Start tasting after the brew cools to around 70 °C and repeat at least three times in total as it cools below body temperature.</p>
+    <p>For a formal SCA assessment, cupping uses identical 200–350 mL ceramic or tempered-glass vessels and 3–5 cups per coffee for descriptive assessment or five for affective assessment. Write what you taste separately from how much you like it.</p>
+    <p><a href="${CUP_SCA}" target="_blank" rel="noopener">SCA‑102 protocol</a> · <a href="https://sca.coffee/value-assessment/" target="_blank" rel="noopener">Coffee Value Assessment</a></p>
+  </details>`;
 }
-
-function renderCupping(){
-  const el=document.getElementById('cupping-body');if(!el)return;
-  const beans=state.beans.filter(b=>b.inStock!==false);
-
-  /* --- 0. opzet --- */
-  if(cup.stage===0){
-    let h=cupExplainHTML();
-    if(beans.length<2){
-      h+='<div class="empty-note">je hebt twee bonen in huis nodig om te cuppen.<br>voeg nog een zak toe en kom terug.</div>';
-      el.innerHTML=h;return;
-    }
-    h+=`<div class="k" style="margin:18px 2px 6px">pick two to four beans</div><div class="link-pick">`+
-      beans.map(b=>`<button class="lp ${cup.picks.includes(b.id)?'sel':''}" onclick="cupPick('${b.id}')">${esc(b.name)}</button>`).join('')+'</div>';
-    h+=`<div class="cup-recipe sketch">
-        <div class="cr-h hand">Your recipe</div>
-        <div class="cr-row"><span>komformaat</span><span class="cr-in"><input type="number" min="100" max="400" step="10" value="${cup.size}" oninput="cupSize(this.value)"> ml</span></div>
-        <div class="cr-row"><span>koffie per kom</span><b>${String(cupDose()).replace('.',',')} g</b></div>
-        <div class="cr-row"><span>water</span><b>${cup.size} ml · 93 °C</b></div>
-        <div class="cr-row"><span>maling</span><b>medium-grof</b></div>
-        <div class="cr-row"><span>kommen te vullen</span><b>${cup.picks.length||'—'}</b></div>
-        <div class="cr-note">8,25 g per 150 ml — de SCA-verhouding, omgerekend naar jouw kom. dezelfde maling, hetzelfde water en dezelfde tijd voor elke kom.</div>
-      </div>`;
-    h+=cup.picks.length>=2
-      ? '<button class="save-btn" style="margin-top:14px" onclick="cupStart()">start de sessie →</button>'
-      : '<div class="cup-hint">pick at least two.</div>';
-    el.innerHTML=h;return;
-  }
-
-  /* --- 1. het verloop, met klok --- */
-  if(cup.stage===1){
-    const t=cup.el;
-    let h=`<div class="cup-clock sketch">
-        ${cupBowlSVG()}
-        <div class="cc-row">
-          <div class="cc-t hand" id="cup-t">${cupFmt(t)}</div>
-          <button class="save-btn cc-btn" onclick="cupToggleClock()">${cup.timer?'pauze':(t?'verder':'giet &amp; start')}</button>
-        </div>
-      </div><div class="cup-proto">`;
-    CUP_STEPS.forEach((s,i)=>{
-      const started=s.t===null?true:(cup.timer||t>0)&&t>=s.t;
-      const next=CUP_STEPS[i+1];
-      const now=started&&(!next||next.t===null||t<next.t);
-      h+=`<div class="cup-step ${now?'now':''} ${started&&!now?'past':''}">
-        <div class="cs-t hand">${s.t===null?'vooraf':cupFmt(s.t)}</div>
-        <div class="cs-b"><div class="cs-n hand">${s.n}</div><div class="cs-d">${s.d}</div></div></div>`;
-    });
-    h+=`</div><button class="save-btn" onclick="cupToScore()">scoor de kommen →</button>
-        <button class="profile-btn" onclick="cupReset();renderCupping()">opnieuw beginnen</button>`;
-    el.innerHTML=h;cupPaint();return;
-  }
-
-  /* --- 2. scoren, blind --- */
-  if(cup.stage===2){
-    let h='<div class="cup-hint" style="text-align:left;margin:0 0 12px">scoor elke kom vóór je onthult. 5 is neutraal — niet lekker, niet vies.</div>';
-    cup.order.forEach((id,i)=>{
-      const L=CUP_LABELS[i], sc=cup.scores[L]||{};
-      const tot=CUP_SECTIONS.reduce((a,s)=>a+(sc[s.k]||5),0);
-      h+=`<div class="cup-card sketch">
-        <div class="cc-h"><span class="cc-l hand">kom ${L}</span><span class="cc-tot hand" id="cup-tot-${L}">${tot}<span class="cc-of">/72</span></span></div>`;
-      CUP_SECTIONS.forEach(s=>{
-        const v=sc[s.k]||5;
-        h+=`<div class="cup-sec">
-          <div class="cs-lab"><span class="hand">${s.n}</span><span class="cs-en">${s.e}</span><span class="cs-hint">${s.d}</span></div>
-          <div class="cs-in"><input type="range" min="1" max="9" step="1" value="${v}" oninput="cupScore('${L}','${s.k}',this.value)">
-            <span class="cs-v hand" id="cup-v-${L}-${s.k}">${v}</span></div></div>`;
-      });
-      h+=`<textarea class="cup-note" placeholder="wat proef je? schrijf het op zoals het bij je opkomt…" oninput="cup.notes['${L}']=this.value">${esc(cup.notes[L]||'')}</textarea>
-        </div>`;
-    });
-    h+='<button class="save-btn" onclick="cupReveal()">onthul wat wat was →</button>';
-    el.innerHTML=h;return;
-  }
-
-  /* --- 3. onthulling --- */
-  const rows=cup.order.map((id,i)=>{
-    const L=CUP_LABELS[i], b=beanById(id), sc=cup.scores[L]||{};
-    const tot=CUP_SECTIONS.reduce((a,s)=>a+(sc[s.k]||5),0);
-    return {L,b,sc,tot,ten:Math.round(tot/72*100)/10};
-  }).sort((a,b)=>b.tot-a.tot);
-  const top=rows[0], tie=rows.length>1&&rows[1].tot===top.tot;
-  let h=`<div class="settings-card sketch" style="background:var(--v60)">
-      <div class="set-t hand">The reveal</div>
-      <div class="cup-rev">`;
-  rows.forEach(r=>{
-    h+=`<div class="cr-line"><span class="cr-l hand">${r.L}</span>
-      <span class="cr-n">${esc(r.b?r.b.name:'?')}</span>
-      <span class="cr-s hand">${r.tot}<span class="cc-of">/72</span></span></div>`;
-    if(cup.notes[r.L])h+=`<div class="cr-note-b">${esc(cup.notes[r.L])}</div>`;
+function cupSetupHTML(beans){
+  return `${cupExplainHTML()}
+    <div class="k cup-pick-label">Choose two to four coffees</div>
+    ${beans.length<2?`<div class="empty-note">Add at least two in-stock coffees to compare them.</div><button class="profile-btn" onclick="go('beans')">Go to Beans</button>`:
+    `<div class="link-pick">${beans.map(b=>`<button class="lp ${cup.picks.includes(b.id)?'sel':''}" aria-pressed="${cup.picks.includes(b.id)}" data-bean="${esc(b.id)}" onclick="cupPick(this.dataset.bean)">${esc(b.name)}</button>`).join('')}</div>
+    <div class="cup-recipe sketch">
+      <h2 class="hand">Per cup</h2>
+      <div class="cr-row"><label for="cup-size">Capacity to the rim</label><span class="cr-in"><input id="cup-size" type="number" inputmode="numeric" min="100" max="400" step="1" value="${cup.size}" oninput="cupSize(this)" onblur="if(!this.value||!this.validity.valid)this.value=cup.size"> mL</span></div>
+      <div class="cr-row"><span>Ground coffee</span><b id="cup-dose">${cupDose()} g</b></div>
+      <div class="cr-row"><span>Water</span><b><span id="cup-water">${cup.size}</span> mL · 93 °C</b></div>
+      <p>Set out matching cups, a scale, a kettle, spoons and rinse water. Measure cup capacity with room-temperature water. A thermometer is handy.</p>
+    </div>
+    <button class="save-btn coach-start" ${cup.picks.length>=2?'':'disabled'} onclick="cupPrepare()">Prepare the cups</button>`}`;
+}
+function cupPrepHTML(){
+  return `<div class="cup-card sketch">
+    <h2 class="hand">Set out ${cup.order.length} cups</h2>
+    <p>${cupDose()} g coffee + ${cup.size} mL water at 93 °C per cup.</p>
+    <div class="cup-labels">${cupLabels().map(l=>`<span class="hand">${l}</span>`).join('')}</div>
+    <p>Label the cups as shown. For blind tasting, have someone else match them to the coffees using the key below. Tasting solo? Use the key to set up and compare the coffees by name.</p>
+    <details class="cup-ex"><summary>Preparation key</summary>
+      ${cup.order.map((id,i)=>`<div class="cr-row"><span>Cup ${CUP_LABELS[i]}</span><b>${esc(beanById(id)?.name||'Coffee removed')}</b></div>`).join('')}
+    </details>
+  </div>
+  <button class="save-btn coach-start" onclick="cupShow('coach')">Open cupping coach</button>
+  <button class="profile-btn" onclick="cupShow('setup')">Change coffees</button>`;
+}
+function cupCoachHTML(){
+  return `<div class="cup-coach">
+    <div class="cup-coach-sub">${cupLabels().join(' · ')} <span>${cupDose()} g · ${cup.size} mL · 93 °C</span></div>
+    <div class="coach-art">${cupBowlSVG()}</div>
+    <div class="coach-clock"><span class="hand" id="cup-t">0:00</span></div>
+    <div class="coach-ruler" aria-hidden="true">
+      <span>0:00</span><div class="coach-track"><span class="coach-progress" id="cup-progress"></span>
+        <i style="left:45%"></i><i style="left:61%"></i><i style="left:78%"></i><i style="left:99%"></i>
+      </div><span>cool</span>
+    </div>
+    <div class="coach-current sketch" role="status">
+      <div class="coach-current-title"><strong class="hand" id="cup-action"></strong><span id="cup-flag"></span></div>
+      <div id="cup-detail"></div>
+    </div>
+    <div class="coach-next"><span id="cup-next"></span><span id="cup-countdown"></span></div>
+    <button class="save-btn coach-start" id="cup-next-action" onclick="cupAdvance()"></button>
+    <details class="coach-all-steps"><summary>Tasting notes</summary>${cupNotesHTML(false)}</details>
+    <details class="coach-all-steps"><summary>All cupping steps</summary>
+      <ol class="cup-steps">
+        <li>Smell the dry grounds and pour.</li><li>At 4:00, break the crust and smell the wet aroma.</li>
+        <li>Skim, then let the cups cool to around 70 °C.</li><li>Compare the cups warm, cooler and below body temperature. Use a clean tasting spoon or transfer to a personal spoon when sharing; rinse between samples.</li>
+      </ol>
+    </details>
+    <button class="profile-btn" onclick="cupReset()">Start over</button>
+  </div>`;
+}
+function cupNotesHTML(withRatings){
+  return cupLabels().map(L=>`<div class="cup-card sketch">
+    <h2 class="hand">Cup ${L}</h2>
+    <label for="cup-note-${L}">What do you smell or taste?</label>
+    <textarea class="cup-note" id="cup-note-${L}" oninput="cup.notes['${L}']=this.value" placeholder="e.g. jasmine when warm, more honey as it cools">${esc(cup.notes[L]||'')}</textarea>
+    ${withRatings?`<details class="cup-ex"><summary>Personal ratings · optional</summary>
+      <p>Rate how much you liked each aspect. 1 is low, 5 is neutral, 9 is high.</p>
+      ${CUP_SECTIONS.map(s=>`<label class="cr-row"><span>${s}</span>
+        <select aria-label="Cup ${L} ${s}" onchange="(cup.scores['${L}']??={})['${s}']=Number(this.value)">
+          <option value="">—</option>${Array.from({length:9},(_,i)=>i+1).map(n=>`<option ${cup.scores[L]?.[s]===n?'selected':''}>${n}</option>`).join('')}
+        </select></label>`).join('')}</details>`:''}
+  </div>`).join('');
+}
+function cupResults(){
+  return cup.order.map((id,i)=>{
+    const L=CUP_LABELS[i];
+    const ratings=Object.entries(cup.scores[L]||{}).filter(([,value])=>value).map(([key,value])=>key+' '+value+'/9');
+    return {L,bean:beanById(id),note:(cup.notes[L]||'').trim(),ratings};
   });
-  h+=`</div><div class="set-d" style="margin-top:8px">${tie
-      ? 'gelijkspel — je tong kon ze niet uit elkaar houden.'
-      : 'je tong kiest <b style="font-weight:400;color:var(--ink)">'+esc(top.b?top.b.name:'?')+'</b>'}</div></div>`;
-  /* per sectie waar het verschil zat */
-  if(rows.length>1){
-    h+='<div class="cup-card sketch"><div class="cc-h"><span class="cc-l hand">Where they differed</span></div>';
-    const byLabel=cup.order.map((id,i)=>({L:CUP_LABELS[i],b:beanById(id),sc:cup.scores[CUP_LABELS[i]]||{}}));
-    CUP_SECTIONS.forEach(s=>{
-      const vals=byLabel.map(r=>(r.sc[s.k]||5));
-      const hi=Math.max(...vals), lo=Math.min(...vals);
-      const win=byLabel[vals.indexOf(hi)];
-      h+=`<div class="cup-diff ${hi-lo>=2?'big':''}"><span class="hand">${s.n}</span>
-        <span class="cd-v">${byLabel.map((r,i)=>r.L+' '+vals[i]).join(' · ')}</span>
-        <span class="cd-w">${hi===lo?'gelijk':esc((win.b&&win.b.name)||'?')}</span></div>`;
-    });
-    h+='</div>';
-  }
-  h+=`<button class="profile-btn" onclick="cupSaveNotes()"><svg viewBox="0 0 24 24" class="acic btn-svg"><path d="M4.8 4.2 Q11 3.8 16.6 4.4 Q18.3 6.2 19.8 8.1 M19.6 7.7 Q20.1 13.5 19.7 19.7 M19.9 19.3 Q12 20.1 4.4 19.5 M4.7 19.8 Q4 12 4.9 4 M7.9 4.4 Q7.8 7 7.9 8.7 Q11.8 9.2 15.5 8.6 Q15.7 6.6 15.6 4.5"/><path d="M7.9 19.5 Q7.8 15 8.1 12.8 Q12 12.4 16.1 12.9 M16 12.6 Q16.3 16.1 16.2 19.5" opacity="0.7"/></svg> bewaar het resultaat bij elke boon</button>
-    <button class="profile-btn" onclick="cupReset();renderCupping()">nieuwe sessie</button>`;
-  el.innerHTML=h;
 }
-
+function cupRevealHTML(){
+  const rows=cupResults();
+  return `<div class="cup-card cup-reveal sketch">
+    <h2 class="hand">The reveal</h2>
+    ${rows.map(r=>`<div class="cup-reveal-row"><div class="cr-row"><span class="hand">${r.L}</span><b>${esc(r.bean?.name||'Coffee removed')}</b></div>
+      ${r.note?`<p>${esc(r.note)}</p>`:''}${r.ratings.length?`<small>${r.ratings.join(' · ')}</small>`:''}</div>`).join('')}
+  </div>
+  <button class="save-btn coach-start" ${cup.saved||!rows.some(r=>r.bean&&(r.note||r.ratings.length))?'disabled':''} onclick="cupSaveNotes()">${cup.saved?'Saved to Beans':'Save notes to Beans'}</button>
+  <button class="profile-btn" onclick="cupReset()">New session</button>`;
+}
+function renderCupping(){
+  const el=document.getElementById('cupping-body');
+  el.dataset.stage=cup.stage;
+  if(cup.stage==='setup'){
+    const beans=state.beans.filter(b=>b.inStock!==false);
+    cup.picks=cup.picks.filter(id=>beans.some(b=>b.id===id));
+    el.innerHTML=cupSetupHTML(beans);
+  }else if(cup.stage==='prep')el.innerHTML=cupPrepHTML();
+  else if(cup.stage==='coach'){
+    el.innerHTML=cupCoachHTML();
+    cupPaint();
+  }else if(cup.stage==='notes'){
+    el.innerHTML=`<p class="cup-review-intro">Review your tasting notes and add any personal ratings before the reveal.</p>
+      ${cupNotesHTML(true)}<button class="save-btn coach-start" onclick="cupShow('reveal')">Reveal the coffees</button>`;
+  }else el.innerHTML=cupRevealHTML();
+}
+function cupShow(stage){
+  cup.stage=stage;
+  renderCupping();
+  const heading=document.querySelector('#page-cupping .form-head .h');
+  heading.closest('.screen').scrollTop=0;
+  heading.focus({preventScroll:true});
+}
 function cupPick(id){
   const i=cup.picks.indexOf(id);
   if(i>=0)cup.picks.splice(i,1);
   else if(cup.picks.length<4)cup.picks.push(id);
-  else toast('four cups is the most your tongue can handle');
-  renderCupping();
+  else {toast('You can compare up to four coffees.');return;}
+  const button=[...document.querySelectorAll('#cupping-body [data-bean]')].find(el=>el.dataset.bean===id);
+  button.classList.toggle('sel',i<0);
+  button.setAttribute('aria-pressed',i<0);
+  document.querySelector('#cupping-body .coach-start').disabled=cup.picks.length<2;
 }
-function cupSize(v){const n=parseInt(v,10);if(n>=100&&n<=400){cup.size=n;const d=document.querySelector('.cup-recipe');if(d)renderCupping();}}
-function cupStart(){
-  cup.order=cup.picks.slice().sort(()=>Math.random()-0.5);   // blind: volgorde door elkaar
-  cup.scores={};cup.notes={};cup.el=0;cup.stage=1;renderCupping();
+function cupSize(input){
+  if(!input.value||!input.validity.valid)return;
+  cup.size=input.valueAsNumber;
+  document.getElementById('cup-dose').textContent=cupDose()+' g';
+  document.getElementById('cup-water').textContent=cup.size;
 }
-function cupToggleClock(){cup.timer?cupStopClock():cupStartClock();renderCupping();}
-function cupStartClock(){
-  cup.t0=Date.now()-cup.el*1000;
-  cup.timer=setInterval(()=>{
-    cup.el=(Date.now()-cup.t0)/1000;
-    const t=document.getElementById('cup-t');if(t)t.textContent=cupFmt(cup.el);
-    cupPaint();
-    const cur=CUP_STEPS.filter(s=>s.t!==null&&Math.abs(cup.el-s.t)<0.5)[0];
-    if(cur&&cur.t>0)toast(cur.n);
-  },250);
+function cupPrepare(){
+  if(cup.picks.length<2)return;
+  cup.order=[...cup.picks];
+  for(let i=cup.order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [cup.order[i],cup.order[j]]=[cup.order[j],cup.order[i]];
+  }
+  cupShow('prep');
 }
-function cupStopClock(){if(cup.timer){clearInterval(cup.timer);cup.timer=null;}}
-/* korst tot 4:00, daarna vloeistof; de lepel duikt in bij het breken */
+function cupAdvance(){
+  if(cup.stage!=='coach'||(cup.phase===1&&!cup.breakDue))return;
+  if(cup.phase===0){
+    cup.t0=Date.now();
+    cup.timer=setInterval(cupPaint,250);
+  }
+  if(cup.phase===CUP_PHASES.length-1){
+    clearInterval(cup.timer);
+    cup.timer=null;
+    cupShow('notes');
+    return;
+  }
+  cup.phase++;
+  cupPaint();
+}
 function cupPaint(){
-  const cr=document.getElementById('cup-crust'), lq=document.getElementById('cup-liquid'), sp=document.getElementById('cup-spoon');
-  if(!cr||!lq)return;
-  const broken=cup.el>=240;
-  cr.style.display=broken?'none':'';
-  lq.style.display=broken?'':'none';
-  if(sp)sp.style.transform=(cup.el>=240&&cup.el<270)?'rotate(-14deg)':'';
-  document.querySelectorAll('.cup-step').forEach((n,i)=>{
-    const s=CUP_STEPS[i],next=CUP_STEPS[i+1];
-    const started=s.t===null?true:cup.el>=s.t;
-    const now=started&&(!next||next.t===null||cup.el<next.t);
-    n.classList.toggle('now',now);n.classList.toggle('past',started&&!now);
-  });
+  const elapsed=cup.t0===null?0:Math.max(0,Math.floor((Date.now()-cup.t0)/1000));
+  const remaining=Math.max(0,CUP_BREAK_AT-elapsed);
+  if(cup.phase===1&&remaining===0&&!cup.breakDue){
+    cup.breakDue=true;
+    if(!document.getElementById('page-cupping').classList.contains('hidden'))navigator.vibrate?.(180);
+  }
+  const clock=document.getElementById('cup-t');
+  if(!clock)return;
+  const format=pourFmt(elapsed);
+  if(clock.textContent!==format)clock.textContent=format;
+  const progress=[0,45*Math.min(1,elapsed/CUP_BREAK_AT),51,61,78,99][cup.phase]+'%';
+  const track=document.getElementById('cup-progress');
+  if(track.style.width!==progress)track.style.width=progress;
+  const waiting=cup.phase===1&&!cup.breakDue;
+  const countdown=document.getElementById('cup-countdown');
+  const timeLeft=waiting?'in '+pourFmt(remaining):'';
+  if(countdown.textContent!==timeLeft)countdown.textContent=timeLeft;
+  const key=cup.phase+':'+cup.breakDue;
+  if(clock.dataset.phase===key)return;
+  clock.dataset.phase=key;
+  const phase=CUP_PHASES[cup.phase];
+  const moment=cup.phase===1&&cup.breakDue?CUP_BREAK:phase;
+  document.getElementById('cup-action').textContent=moment.title;
+  document.getElementById('cup-flag').textContent=moment.flag;
+  document.getElementById('cup-detail').textContent=moment.text;
+  document.getElementById('cup-next').textContent='next · '+moment.next;
+  const action=document.getElementById('cup-next-action');
+  action.textContent=waiting?'Steeping…':phase.action;
+  action.disabled=waiting;
+  document.getElementById('cup-dry').toggleAttribute('hidden',cup.phase!==0);
+  document.getElementById('cup-steam').toggleAttribute('hidden',cup.phase<1||cup.phase>2);
+  document.getElementById('cup-crust').toggleAttribute('hidden',cup.phase!==1);
+  document.getElementById('cup-liquid').toggleAttribute('hidden',cup.phase<2);
+  document.getElementById('cup-spoon').toggleAttribute('hidden',cup.phase===0||waiting);
 }
-function cupToScore(){cupStopClock();cup.stage=2;renderCupping();}
-function cupScore(L,k,v){
-  if(!cup.scores[L])cup.scores[L]={};
-  cup.scores[L][k]=+v;
-  const el=document.getElementById('cup-v-'+L+'-'+k);if(el)el.textContent=v;
-  const tot=CUP_SECTIONS.reduce((a,s)=>a+(cup.scores[L][s.k]||5),0);
-  const t=document.getElementById('cup-tot-'+L);if(t)t.innerHTML=tot+'<span class="cc-of">/72</span>';
-}
-function cupReveal(){cupStopClock();cup.stage=3;renderCupping();}
 function cupSaveNotes(){
-  const d=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-  const rows=cup.order.map((id,i)=>({b:beanById(id),L:CUP_LABELS[i],
-    tot:CUP_SECTIONS.reduce((a,s)=>a+((cup.scores[CUP_LABELS[i]]||{})[s.k]||5),0),n:cup.notes[CUP_LABELS[i]]||''}));
-  const field=rows.map(r=>(r.b?r.b.name:'?')+' '+r.tot).join(' · ');
+  if(cup.saved)return;
+  const rows=cupResults().filter(r=>r.bean&&(r.note||r.ratings.length));
+  if(!rows.length)return;
+  const date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
   rows.forEach(r=>{
-    if(!r.b)return;
-    r.b.notes=((r.b.notes||'')+`\ncupping ${d}: ${r.tot}/72 (blind ${r.L}) — ${field}${r.n?'\n  '+r.n:''}`).trim();
+    const line=[`Cupping ${date} · cup ${r.L}`,r.note,r.ratings.join(' · ')].filter(Boolean).join('\n');
+    r.bean.notes=[r.bean.notes,line].filter(Boolean).join('\n\n');
   });
-  save();toast('✓ saved with every bean');
+  cup.saved=true;
+  save();
+  renderCupping();
+  toast('Tasting notes saved to Beans');
 }
 /* ---------------- latte-art gallery + AI coach ---------------- */
 async function addLatteShot(ev){
