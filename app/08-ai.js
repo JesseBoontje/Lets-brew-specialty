@@ -159,7 +159,7 @@ function aiPublicTopic(messages,source,scope,query=''){
     return brew+' grind size, extraction and flow troubleshooting';
   if(source==='finder'||source==='bean')return 'specialty coffee origin, roast profiles and coffee processing methods';
   if(source==='learn'||lookup)return brew+' published brewing techniques and extraction';
-  if(source==='surprise'||source==='brew-schedule'||/recept|recipe/.test(question))return brew+' published recipes from coffee roasters';
+  if(source==='surprise'||source==='brew-schedule'||/recept|recipe|zetmethode|brew method/.test(question))return brew+' published recipes from coffee roasters';
   return '';
 }
 async function aiPrepareMessages(messages,source,options={}){

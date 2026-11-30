@@ -30,7 +30,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 // swipe van links naar rechts = terug (iOS-stijl)
 (function(){
-  let sx=0,sy=0,tracking=false;
+  let sx=0,sy=0,swipeStart=0,tracking=false;
   const ph=document.querySelector('.phone');
   if(!ph)return;
   ph.addEventListener('touchstart',e=>{
@@ -39,7 +39,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
     const t=e.touches[0];
     // alleen starten als de veeg dicht bij de linkerrand begint
     tracking = t.clientX < 45;
-    sx=t.clientX;sy=t.clientY;
+    sx=t.clientX;sy=t.clientY;swipeStart=performance.now();
   },{passive:true});
   ph.addEventListener('touchcancel',()=>{tracking=false;},{passive:true});
   ph.addEventListener('touchend',e=>{
@@ -49,7 +49,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
     // duidelijke horizontale veeg naar rechts, weinig verticaal
     if(dx>70&&Math.abs(dy)<60&&dx>Math.abs(dy)*1.7){
       // niet terug vanaf splash/naam
-      if(currentPage!=='welcome')goBack();
+      if(currentPage!=='welcome')BrewWorkspace.swipeBack(swipeStart);
     }
   },{passive:true});
 })();

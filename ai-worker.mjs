@@ -20,7 +20,8 @@ const COACH_SCHEMA={
   answer:TEKST,
   recipe:{type:'object',additionalProperties:false,required:['name','methodId','dose','output','temperature','steps'],properties:{
    name:TEKST,methodId:TEKST,beanId:{type:['string','null']},dose:GETAL,output:GETAL,temperature:GETAL,
-   grind:TEKST,targetGrind:TEKST,explanation:TEKST,
+   grind:TEKST,targetGrind:TEKST,explanation:TEKST,tasteGoal:TEKST,filter:TEKST,grinder:TEKST,
+   orientation:{enum:['standard','inverted']},
    steps:{type:'array',items:{type:'object',additionalProperties:false,required:['seconds','action','text'],
     properties:{seconds:{type:'integer'},action:TEKST,text:TEKST,grams:GETAL,valve:{enum:['open','dicht']}}}}
   }}

@@ -272,37 +272,6 @@ function myCoffeeContext(){
   }
   return ctx;
 }
-async function askCoach(){
-  const q=document.getElementById('coach-q').value.trim();
-  if(!q){toast('type a question first');return;}
-  const a=document.getElementById('coach-a');
-  a.innerHTML='<div class="recipe-card sketch soft"><span class="spin"></span>the coach is thinking…</div>';
-  try{
-    const ctx=myCoffeeContext();
-    const sys=APP_RULES+"\n\nJe bent een ervaren, vriendelijke specialty-barista en koffiecoach. "+
-      "Beantwoord de vraag kort en praktisch in het Nederlands, max 5 zinnen, concreet en bruikbaar. "+
-      "Gaat het over espresso-maling of dial-in, houd je strikt aan deze regels:\n"+ESPRESSO_RULES+"\n"+
-      "Gaat het over filter, dan gelden deze:\n"+FILTER_RULES+"\n"+
-      (ctx?("Hieronder staat alles wat de app van deze gebruiker weet: hun bonen (in kast én op), "+
-        "brew-geschiedenis, dial-in-pogingen, uitrusting, methodes, eigen recepten en latte art.\n"+
-        "Noemt de vraag een boon, een methode of een moment ('gisteren', 'die zak van vorige week'), "+
-        "zoek die dan op in de gegevens hieronder en antwoord met de ECHTE cijfers die erbij staan — "+
-        "maalstand, dose, opbrengst, tijd, score. Dat is de kern van je nut.\n"+
-        "Verder deze volgorde:\n"+
-        "1) Kijk EERST naar de bonen die IN KAST staan — dat is wat ze nu echt kunnen zetten.\n"+
-        "2) Kijk DAARNA naar de brew-geschiedenis en de dial-in-pogingen: wat deden ze, wat scoorde goed.\n"+
-        "3) Noem pas als LAATSTE andere opties als kast en geschiedenis geen antwoord geven.\n"+
-        "Een AFGETEKENDE maalstand is gemeten op hun eigen molen en gaat vóór elke vuistregel. "+
-        "Ken je hun molen mét bereik, houd een voorgestelde stap dan in verhouding tot die schaal.\n"+
-        "Verzin nooit gegevens die er niet staan; staat iets er niet, zeg dat dan.\n\n"+ctx+"\n"):"")+
-      "\nVraag: "+q;
-    const txt=await askAI([{role:"user",content:sys}],600,'brew');
-    a.innerHTML='<div class="recipe-card sketch" style="background:var(--v60)">'+esc(txt).replace(/\n/g,'<br>')+'</div>';
-  }catch(e){
-    a.innerHTML='<div class="recipe-card sketch soft">couldn’t reach the coach — check your AI key in settings.</div>';
-  }
-}
-
 function restoreImages(){
   state.methods.forEach(m=>{
     const n=(m.name||'').toLowerCase();
@@ -884,7 +853,7 @@ const CUP_LABELS=['A','B','C','D'];
 function cupDraft(size=200){
   const date=new Date();
   const today=[date.getFullYear(),date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
-  return {picks:[],order:[],stage:0,past:false,date:today,today,scores:{},notes:{},flavours:{},wheel:{},
+  return {id:crypto.randomUUID(),picks:[],order:[],orderPast:false,stage:0,past:false,date:today,today,scores:{},notes:{},flavours:{},wheel:{},panels:{},
     size,t0:0,timer:null,el:0,open:false,saving:false,saved:false,savedCount:0};
 }
 let cup=cupDraft();
@@ -894,9 +863,7 @@ function cupReset(){
   cup=cupDraft(cup.size);
 }
 function cupSetPast(past){
-  cup.past=past;
-  cup.picks=[];
-  renderCupping();
+  BrewWorkspace.cuppingStep(()=>{cup.past=past;cup.picks=[];});
 }
 function cupChoices(beans){
   return '<div class="link-pick">'+beans.map(b=>{
@@ -915,15 +882,24 @@ function cupPastSetup(){
     ${cupChoices(state.beans)}
     <button class="save-btn" onclick="cupStartPast()" ${cup.picks.length?'':'disabled'}>Add tasting results</button>
   </div>
-  <button class="profile-btn" onclick="cupSetPast(false)">Back to cupping</button>`;
+  <button class="profile-btn" onclick="goBack('learn')">Back to cupping</button>`;
 }
 function cupStartPast(){
   const date=document.getElementById('cup-date');
   if(!cup.picks.length||!date.reportValidity())return;
-  cup.date=date.value;
-  cup.order=[...cup.picks];
-  cupToScore();
-  document.querySelector('#page-cupping .screen').scrollTop=0;
+  BrewWorkspace.cuppingStep(()=>{
+    cup.date=date.value;
+    const previousOrder=cup.orderPast?cup.order:[];
+    for(const field of ['notes','scores','flavours','wheel']){
+      const previous=cup[field];
+      cup[field]={};
+      cup.picks.forEach((id,i)=>{
+        const old=CUP_LABELS[previousOrder.indexOf(id)];
+        if(previous[old]!=null)cup[field][CUP_LABELS[i]]=previous[old];
+      });
+    }
+    cup.order=[...cup.picks];cup.orderPast=true;cup.stage=2;
+  });
 }
 function cupDose(){return Math.round(cup.size*8.25/150*10)/10;}
 function cupFmt(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
@@ -1050,10 +1026,10 @@ function cupScoreHTML(id,i){
     <label class="cup-note-label" for="cup-note-${label}">Tasting notes</label>
     <textarea class="cup-note" id="cup-note-${label}" oninput="cup.notes['${label}']=this.value"
       placeholder="e.g. jasmine, bright citrus, honey finish">${esc(cup.notes[label]||'')}</textarea>
-    <details class="cup-wheel-details"><summary>Taste wheel</summary>
+    <details class="cup-wheel-details" ${cup.panels?.['wheel'+label]?'open':''} ontoggle="if(this.isConnected)cup.panels['wheel${label}']=this.open"><summary>Taste wheel</summary>
       <div data-cup="${label}">${cupWheelHTML(label)}</div>
     </details>
-    ${cup.past?`<details class="cup-wheel-details"><summary>Personal ratings · optional</summary>
+    ${cup.past?`<details class="cup-wheel-details" ${cup.panels?.['ratings'+label]?'open':''} ontoggle="if(this.isConnected)cup.panels['ratings${label}']=this.open"><summary>Personal ratings · optional</summary>
       <p>Rate each aspect from 1 to 9. Leave any you didn’t record blank.</p>${ratings}</details>`:''}
   </div>`;
 }
@@ -1106,7 +1082,7 @@ function renderCupping(){
         <div class="cs-b"><div class="cs-n hand">${s.n}</div><div class="cs-d">${s.d}</div></div></div>`;
     });
     h+=`</div><button class="save-btn" onclick="cupToScore()">scoor de kommen →</button>
-        <button class="profile-btn" onclick="cupReset();renderCupping()">opnieuw beginnen</button>`;
+        <button class="profile-btn" onclick="BrewWorkspace.cuppingStep(cupReset,true)">opnieuw beginnen</button>`;
     el.innerHTML=h;cupPaint();return;
   }
 
@@ -1122,7 +1098,7 @@ function renderCupping(){
   if(cup.past){
     el.innerHTML=`<div class="cup-card sketch"><div class="cc-l hand">Cupping saved</div>
       <p>Results saved for ${cup.savedCount} ${cup.savedCount===1?'coffee':'coffees'} in Beans.</p></div>
-      <button class="profile-btn" onclick="cupReset();renderCupping()">Back to cupping</button>`;
+      <button class="profile-btn" onclick="BrewWorkspace.cuppingStep(cupReset,true)">Back to cupping</button>`;
     return;
   }
 
@@ -1161,7 +1137,7 @@ function renderCupping(){
     h+='</div>';
   }
   h+=`<button class="profile-btn" ${cup.saved||cup.saving?'disabled':''} onclick="cupSaveNotes()"><svg viewBox="0 0 24 24" class="acic btn-svg"><path d="M4.8 4.2 Q11 3.8 16.6 4.4 Q18.3 6.2 19.8 8.1 M19.6 7.7 Q20.1 13.5 19.7 19.7 M19.9 19.3 Q12 20.1 4.4 19.5 M4.7 19.8 Q4 12 4.9 4 M7.9 4.4 Q7.8 7 7.9 8.7 Q11.8 9.2 15.5 8.6 Q15.7 6.6 15.6 4.5"/><path d="M7.9 19.5 Q7.8 15 8.1 12.8 Q12 12.4 16.1 12.9 M16 12.6 Q16.3 16.1 16.2 19.5" opacity="0.7"/></svg> ${cup.saved?'resultaten bewaard':'bewaar het resultaat bij elke boon'}</button>
-    <button class="profile-btn" onclick="cupReset();renderCupping()">nieuwe sessie</button>`;
+    <button class="profile-btn" onclick="BrewWorkspace.cuppingStep(cupReset,true)">nieuwe sessie</button>`;
   el.innerHTML=h;
 }
 
@@ -1176,8 +1152,13 @@ function cupPick(id){
 }
 function cupSize(v){const n=parseInt(v,10);if(n>=100&&n<=400){cup.size=n;const d=document.querySelector('.cup-recipe');if(d)renderCupping();}}
 function cupStart(){
-  cup.order=cup.picks.slice().sort(()=>Math.random()-0.5);   // blind: volgorde door elkaar
-  cup.scores={};cup.notes={};cup.el=0;cup.stage=1;renderCupping();
+  BrewWorkspace.cuppingStep(()=>{
+    if(cup.orderPast||!cup.order.length||cup.order.some(id=>!cup.picks.includes(id))||cup.order.length!==cup.picks.length){
+      cup.order=cup.picks.slice().sort(()=>Math.random()-0.5);
+      cup.scores={};cup.notes={};cup.flavours={};cup.wheel={};cup.panels={};cup.el=0;
+    }
+    cup.orderPast=false;cup.stage=1;
+  });
 }
 function cupToggleClock(){cup.timer?cupStopClock():cupStartClock();renderCupping();}
 function cupStartClock(){
@@ -1206,7 +1187,7 @@ function cupPaint(){
     n.classList.toggle('now',now);n.classList.toggle('past',started&&!now);
   });
 }
-function cupToScore(){cupStopClock();cup.stage=2;renderCupping();}
+function cupToScore(){BrewWorkspace.cuppingStep(()=>{cupStopClock();cup.stage=2;});}
 function cupScore(L,k,v){
   const scores=cup.scores[L]??={};
   if(v)scores[k]=Number(v);
@@ -1215,7 +1196,7 @@ function cupScore(L,k,v){
   const tot=CUP_SECTIONS.reduce((a,s)=>a+(cup.scores[L][s.k]||5),0);
   const t=document.getElementById('cup-tot-'+L);if(t)t.innerHTML=tot+'<span class="cc-of">/72</span>';
 }
-function cupReveal(){cupStopClock();cup.stage=3;renderCupping();}
+function cupReveal(){BrewWorkspace.cuppingStep(()=>{cupStopClock();cup.stage=3;});}
 async function cupSaveNotes(){
   if(cup.saved||cup.saving)return;
   const session=cup, past=session.past;
@@ -1247,8 +1228,8 @@ async function cupSaveNotes(){
   session.savedCount=success?ready.length:0;
   if(cup===session&&currentPage==='cupping'){
     if(success){
-      if(past){session.stage=3;document.querySelector('#page-cupping .screen').scrollTop=0;}
-      renderCupping();
+      if(past)BrewWorkspace.cuppingStep(()=>{session.stage=3;},true);
+      else{renderCupping();BrewWorkspace.keepDraft();}
       toast('✓ saved with the coffees');
     }else if(button)button.disabled=false;
   }

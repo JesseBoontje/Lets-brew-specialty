@@ -189,7 +189,7 @@ function validateBrewPlan(input,method,base){
     dose:pads?null:dose,ratio:pads?null:water/dose,temp:temp>=50&&temp<=100?temp:null,
     tijd:isEsp?pourFmt(time):'',stand:pads?'':brewPlanText(input.grind,48),
     pre:isEsp?{on:preSeconds>0,s:preSeconds||5,rust:preSeconds?restSeconds:0}:undefined,
-    houding:base?.houding||null,source:input.source||null,inlineSchedule:true,
+    houding:base?.houding||null,paper:base?.paper||'',source:input.source||null,inlineSchedule:true,
     stappen:steps.map(({g,...step})=>({...step,p:g>0&&water>0?g/water:0}))};
 }
 function renderBrewProposal(slot,kind,recipe){
@@ -238,7 +238,7 @@ async function requestBrewProposal(kind){
     const history=feedback?matchingGrindPlanBrews(mode,feedback):[];
     let references=[];
     const answer=kind==='web'?await searchBrewRecipe(prompt):
-      extractJSON(await askAI([{role:'user',content:prompt}],2200,'brew-plan',undefined,{localOnly:history.some(b=>b.time&&(b.cup||b.notes||b.score>=8.5)),onSources:list=>{references=list;}}));
+      extractJSON(await askAI([{role:'user',content:prompt}],2200,'brew-plan',undefined,{scope:{beanId:bean,methodId:mid,useLearn:true},localOnly:history.some(b=>b.time&&(b.cup||b.notes||b.score>=8.5)),onSources:list=>{references=list;}}));
     if(draft!==brewPlanSession||mid!==formMethod||bean!==formBean||!['form','dialin'].includes(currentPage))return;
     if(kind==='next'&&currentBrewPlanFeedbackPrompt(mode)!==prompt){
       slot.textContent='The brew changed. Run AI again to use your latest entries.';return;
@@ -286,6 +286,7 @@ function applyBrewPlan(mode,recipe){
   const source=document.getElementById(mode+'-plan-source');
   source.replaceChildren();
   if(recipe.source)appendBrewPlanSource(source,recipe.source);
+  if(recipe.paper){const detail=document.createElement('p');detail.textContent='Filter · '+recipe.paper;source.append(detail);}
   if(mode==='di'){
     pendingTarget={dose:String(recipe.dose),yield:String(Math.round(recipe.dose*recipe.ratio*10)/10),time:recipe.tijd,grind:recipe.stand};
     if(recipe.temp){formPrep.temp={val:String(recipe.temp),on:true};}

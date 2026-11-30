@@ -352,8 +352,18 @@ function beanZetMode(w){beanFormWens=!!w;renderBeanMode();}
 /* Vanuit een brew een nieuwe boon maken: na opslaan ga je terug naar die brew,
    met de nieuwe boon al gekozen. 'home' is de terugknop voor het beginscherm. */
 let beanFormTerug=null;
-function beanFormWeg(){const t=beanFormTerug;beanFormTerug=null;editingBean=null;editingWens=null;go(t||'beans');}
+function beanFormWeg(){goBack(beanFormTerug||'beans');}
+function readNewBeanDraft(wens){
+  try{
+    const draft=JSON.parse(localStorage.getItem('scc_draft_bean')||'null');
+    return draft&&!draft.editingBean&&!draft.editingWens&&draft.beanFormWens===!!wens&&
+      (draft.photo||draft.methods?.length||draft.regions?.length||draft.family||draft.roast||draft.inputs?.some(input=>input.value));
+  }catch{return false;}
+}
 function openBeanForm(wens,terug){
+  const draft=readNewBeanDraft(wens);
+  if(draft){BrewWorkspace.loadBeanDraft();go('beanform');return;}
+  BrewWorkspace.beginBeanDraft();
   editingBean=null; editingWens=null; beanFormWens=!!wens;
   beanFormTerug=(!wens&&['home','choosebean','form','dialin'].includes(terug))?terug:null;
   ['b-name','b-roaster','b-origin','b-process','b-variety','b-altitude','b-roastdate','b-roasternotes','b-url','b-notes','b-price','b-bagsize'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
@@ -366,6 +376,7 @@ function openBeanForm(wens,terug){
 }
 function editBean(id){
   const b=state.beans.find(x=>x.id===id);if(!b)return;
+  BrewWorkspace.beginBeanDraft();
   beanFormTerug=null;
   editingBean=id; editingWens=null; beanFormWens=false;
   const set=(f,v)=>{const el=document.getElementById(f);if(el)el.value=v||'';};
@@ -461,9 +472,9 @@ function saveBean(){
       toast('✓ moved from your list to your shelf');}
     else toast('✓ bean saved');
     const terug=beanFormTerug;beanFormTerug=null;
-    if(terug&&terug!=='home'){editingWens=null;save();beanPhoto=null;naNieuweBoon(terug,data.id);return;}
+    if(terug&&terug!=='home'){editingWens=null;BrewWorkspace.finishBeanDraft(save());beanPhoto=null;naNieuweBoon(terug,data.id);return;}
   }
-  beanFormTerug=null;editingWens=null;save();beanPhoto=null;go('beans');
+  beanFormTerug=null;editingWens=null;BrewWorkspace.finishBeanDraft(save());beanPhoto=null;go('beans',false,true);
 }
 // terug naar de brew waar je vandaan kwam, met de nieuwe boon gekozen
 function naNieuweBoon(terug,id){
@@ -493,7 +504,7 @@ function saveBeanAlsWens(naam){
     state.brews.forEach(b=>{if(b.beanId===editingBean)b.beanId=null;});
     toast('✓ back on your list');
   }else toast('✓ on your list');
-  beanFormTerug=null;editingBean=null;editingWens=null;save();beanPhoto=null;go('beans');
+  beanFormTerug=null;editingBean=null;editingWens=null;BrewWorkspace.finishBeanDraft(save());beanPhoto=null;go('beans',false,true);
 }
 function delBean(id){
   if(!confirm('delete this bean?'))return;

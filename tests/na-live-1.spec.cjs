@@ -171,7 +171,7 @@ test('Home opens New Bean beside Coffee coach, and the choice rows scroll sidewa
   button.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[new Touch({identifier:1,target:button,clientX:140,clientY:300})]}));
  });
  await expect(page.locator('#page-beanform')).toBeVisible();
- await page.locator('#page-beanform').getByRole('button',{name:'Cancel'}).tap();
+ await page.locator('#page-beanform').getByRole('button',{name:'Back',exact:true}).tap();
  await expect(page.locator('#page-home')).toBeVisible();
  await bean.tap();
  await page.locator('#b-name').fill('Guji vanaf Home');
