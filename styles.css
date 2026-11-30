@@ -430,10 +430,10 @@
   /* taste wheel */
   #wheel-wrap{margin:2px 0 10px;}
   #taste-wheel{width:188px;display:block;margin:0 auto;}
-  #taste-wheel path{stroke:var(--ink);stroke-width:1.6;fill:var(--card-2);cursor:pointer;filter:url(#wobble-rough);transition:fill .15s;}
-  #taste-wheel path.sel{fill:var(--accent-soft);}
-  #taste-wheel text{font-family:'Patrick Hand',cursive;font-size:9.5px;fill:var(--ink);pointer-events:none;}
-  #taste-wheel path.sel+text{fill:var(--cream);}
+  :is(#taste-wheel,.cup-wheel) path{stroke:var(--ink);stroke-width:1.6;fill:var(--card-2);cursor:pointer;filter:url(#wobble-rough);transition:fill .15s;}
+  :is(#taste-wheel,.cup-wheel) path.sel{fill:var(--accent-soft);}
+  :is(#taste-wheel,.cup-wheel) text{font-family:'Patrick Hand',cursive;font-size:9.5px;fill:var(--ink);pointer-events:none;}
+  :is(#taste-wheel,.cup-wheel) path.sel+text{fill:var(--cream);}
   /* het hart van het grote wiel: de weg terug naar de families */
   #taste-wheel .wheel-hart{fill:var(--card);stroke:var(--line);stroke-width:1.5;cursor:pointer;filter:url(#wobble-rough);}
   #taste-wheel .wheel-hart-t{fill:var(--ink-soft);font-size:11px;pointer-events:none;}
@@ -839,6 +839,25 @@
     filter:url(#wobble);border-radius:14px;padding:9px 12px;font-family:'Patrick Hand',cursive;
     font-size:16px;color:var(--ink);resize:vertical;}
 
+  .cup-past-link{margin:10px 0 0;}
+  .cup-score-intro{color:var(--ink-soft);margin:0 0 12px;}
+  .cup-date,.cup-rating{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .cup-date{flex-wrap:wrap;margin:12px 0;}
+  .cup-date input,.cup-rating select{max-width:100%;padding:8px;background:var(--paper);color:var(--ink);
+    border:1.5px solid var(--line);border-radius:12px;font:inherit;}
+  .cup-date input{min-height:42px;}
+  .cup-card p{margin:8px 0;}
+  .cup-card .cc-l{overflow-wrap:anywhere;}
+  #cupping-body button:disabled{opacity:.6;cursor:default;}
+  .cup-note-label{display:block;margin-top:7px;color:var(--ink-soft);}
+  .cup-wheel-details{border-top:1px dashed var(--line);margin-top:9px;}
+  .cup-wheel-details summary{color:var(--ink);padding:9px 0;cursor:pointer;}
+  .cup-wheel{display:block;width:min(100%,240px);margin:0 auto;}
+  .cup-wheel path:focus-visible{outline:none;stroke-width:3;}
+  .cup-wheel-details .link-pick{margin:4px 0;}
+  .cup-wheel-back{display:block;margin:0 auto 8px;padding:8px 14px;background:none;color:var(--ink);
+    border:1.5px solid var(--line);border-radius:14px;font:inherit;cursor:pointer;}
+  .cup-rating{padding:5px 0;border-bottom:1px dashed var(--line);}
   .cup-rev{margin-top:8px;}
   .cup-rev .cr-line{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);}
   .cup-rev .cr-l{font-size:24px;flex:none;min-width:24px;}

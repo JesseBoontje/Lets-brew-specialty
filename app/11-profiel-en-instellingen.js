@@ -24,7 +24,7 @@ function wheelHoortBij(fam,tag){
 let wheelOpen=null;   // welke familie staat open in het grote wiel
 /* Één ring tekenen. namen = de segmenten, aan = welke gekleurd zijn,
    klik = de functienaam die een segment aanroept.                          */
-function wheelRing(namen,aan,klik,binnen){
+function wheelRing(namen,aan,klik,binnen,bedienbaar=false){
   const cx=100,cy=100,r1=binnen?46:40,r2=94,N=namen.length;
   const breedte=r2-r1-6;         // ruimte voor tekst binnen de ring
   let out='';
@@ -33,7 +33,9 @@ function wheelRing(namen,aan,klik,binnen){
     const P=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
     const[x0,y0]=P(r2,a0),[x1,y1]=P(r2,a1),[x2,y2]=P(r1,a1),[x3,y3]=P(r1,a0);
     const kl=klik?` onclick="${klik}('${n.replace(/'/g,"\\'")}')"`:'';
-    out+=`<path data-n="${esc(n)}" class="${aan(n)?'sel':''}"${kl} d="M${x0} ${y0} A${r2} ${r2} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r1} ${r1} 0 0 0 ${x3} ${y3} Z"/>`;
+    const active=aan(n);
+    const control=bedienbaar?` role="button" tabindex="0" aria-label="${esc(n)}"${binnen?` aria-pressed="${active}"`:''}`:'';
+    out+=`<path data-n="${esc(n)}" class="${active?'sel':''}"${kl}${control} d="M${x0} ${y0} A${r2} ${r2} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r1} ${r1} 0 0 0 ${x3} ${y3} Z"/>`;
     // "brown sugar" op twee regels, en een lang woord krimpt tot het past --
     // anders steekt "blackcurrant" dwars door zijn eigen taartpunt heen
     const woorden=n.split(' ');
