@@ -79,23 +79,18 @@ test('espresso and filter beans go straight on; two own methods ask; switch off 
  await expect(page.locator('#page-dialin')).toBeVisible();
 });
 
-test('one Brews tab: five tabs, my brews and brew ideas, last choice remembered',async({page})=>{
+test('Brews opens My brews even with a legacy Brew ideas link or preference',async({page})=>{
  await open(page,zet);
- await expect(page.locator('#nav [data-p]:visible')).toHaveCount(5); // feed alleen met vlag social
- await expect(page.locator('#nav')).toContainText('Home');
+ await expect(page.locator('#nav [data-p]:visible')).toHaveCount(5);
+ await page.evaluate(()=>localStorage.setItem('scc_brews_kant','ideas'));
  await page.locator('#nav [data-p="brews"]').tap();
+ await expect(page.locator('#page-brews h1')).toHaveText('My brews');
+ await expect(page.locator('#page-recipes')).toHaveCount(0);
+ await page.goto('/#recipes');
+ await page.reload();
  await expect(page.locator('#page-brews')).toBeVisible();
- await page.locator('#page-brews [data-ws="brews-kant"][data-value="ideas"]').tap();
- await expect(page.locator('#page-recipes')).toBeVisible();
- await expect(page.locator('#nav [data-p="brews"]')).toHaveClass(/on/);
- await expect(page.locator('#page-recipes [data-ws="brews-kant"][data-value="ideas"]')).toHaveClass(/selected/);
- await page.locator('#nav [data-p="home"]').tap();
- await page.locator('#nav [data-p="brews"]').tap();
- await expect(page.locator('#page-recipes')).toBeVisible();   // onthouden: brew ideas
- await page.locator('#page-recipes [data-ws="brews-kant"][data-value="my"]').tap();
- await expect(page.locator('#page-brews')).toBeVisible();
+ await expect(page).toHaveURL(/#brews$/);
 });
-
 
 test('switching brew methods starts fresh with the same bean and keeps the original back destination',async({page})=>{
  await open(page,zet);

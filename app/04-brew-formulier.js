@@ -1,5 +1,5 @@
 /* ---------------- formulier + calculator ---------------- */
-let editingId=null,formMethod=null,formBean=null,formTags=[],formCustom=[],pendingTarget=null,formPrep={},pendingRecipe=null,formRecipeSnapshot=null;
+let editingId=null,formMethod=null,formBean=null,formTags=[],formCustom=[],pendingTarget=null,formPrep={},pendingRecipe=null,formRecipeSnapshot=null,formPreviousBrewId=null;
 let formBed=null;   // vlak / krater / muur, zoals het bed erbij lag
 let formCup=null;   // hoe de kop smaakte, voor het kompas
 let formMolen=null; // de molen waarop je deze maalstand draaide
@@ -46,21 +46,29 @@ function fmtShot(t){
 function brewAgain(id){
   const src=state.brews.find(x=>x.id===id);
   if(!src){beginBrew();return;}
-  // espresso -> dial-in-scherm met het vorige als doel
+  if(!state.methods.some(m=>m.id===src.method&&m.on)){toast('Turn on this brew method first.');return;}
+  // Espresso gebruikt de vorige metingen als voorstel voor de volgende poging.
   if(methodFamily(src.method)==='espresso'&&!compactBrewMethod(src.method)){
     formMethod=src.method;formBean=src.beanId||null;formRecipeSnapshot=src.recipeSnapshot||null;
-    pendingTarget=src.target||{dose:src.dose?String(src.dose):'',yield:src.yield?String(src.yield):'',time:src.time||'',grind:src.grind||''};
+    pendingTarget={...src.target,dose:src.target?.dose||src.dose||'',yield:src.target?.yield||src.yield||'',
+      time:src.target?.time||src.time||'',grind:(src.grindMeasured!==false&&src.grind)||src.target?.grind||src.grindTarget||''};
     formPrep=src.prep?JSON.parse(JSON.stringify(src.prep)):{};
     openDialIn(src.method,{title:src.title||''});
+    formPreviousBrewId=src.id;
+    if(src.grinder&&gearVoor(formMethod).some(g=>g.kind==='grinder'&&g.name===src.grinder)){diGrinder=src.grinder;renderDialIn();}
+    setVal('di-brew-goal',src.brewGoal);
+    setVal('di-yield','');setVal('di-grind','');diAdvice();
     toast('new attempt — measure your shot time');
     return;
   }
   openForm(src.method,src.beanId||null,false,src.recipeSnapshot||null);
+  formPreviousBrewId=src.id;
+  setVal(brewPlanMode()+'-brew-goal',src.brewGoal);
   setVal('f-dose',src.dose);setVal('f-yield',src.yield);setVal('f-ratio',src.ratio);
-  setVal('f-grind',src.grind||src.grindTarget||'');setVal('f-temp',src.temp);
+  setVal('f-grind',(src.grindMeasured!==false&&src.grind)||src.grindTarget||'');setVal('f-temp',src.temp);
   if(pc.mid===formMethod)pourEigenRatio('yield');
   formBean=src.beanId||null;renderFormBeans();
-  formTags=Array.isArray(src.tags)?[...src.tags]:[];renderFormTags();
+  if(src.grinder&&molensVoor(formMethod).some(g=>g.name===src.grinder)){formMolen=src.grinder;renderFormMolens();}
   // doel meenemen: de vorige target, anders de vorige brew zelf als richtlijn
   pendingTarget=src.target||{dose:src.dose,grind:src.grind||'',time:src.time||'',yield:src.yield};
   formPrep=src.prep?JSON.parse(JSON.stringify(src.prep)):{};renderPrep();
@@ -158,8 +166,9 @@ async function updateDialIn(beanId,method){
 function openForm(methodId,beanId=null,replace=false,snapshot=null){
   resetCompactClock();resetBrewPlan(snapshot?.brewGoal);
   pourStop(true);pc.mid=null;pc.ratio=null;
-  editingId=null;formRecipeSnapshot=snapshot;const valid=methodId&&state.methods.find(m=>m.id===methodId&&m.on);formMethod=valid?methodId:(state.methods.filter(m=>m.on)[0]?.id||'espresso');
+  editingId=null;formPreviousBrewId=null;formRecipeSnapshot=snapshot;const valid=methodId&&state.methods.find(m=>m.id===methodId&&m.on);formMethod=valid?methodId:(state.methods.filter(m=>m.on)[0]?.id||'espresso');
   document.getElementById('form-title').textContent='new brew';
+  document.getElementById('f-save').textContent='save brew';
   ['f-title','f-dose','f-yield','f-ratio','f-time','f-temp','f-grind','f-grind-used','f-notes','f-tagnew','f-bloom-g','f-bloom-s','f-draw','f-brewer'].forEach(i=>setVal(i,''));
   formBed=null;formCup=null;formMolen=null;molenZelf=false;bloomZelf={g:false,s:false};formOud={};
   setVal('f-score',8);document.getElementById('score-big').textContent='8.0';
@@ -184,8 +193,9 @@ function openEdit(b){
   if(!b)return;
   resetCompactClock();resetBrewPlan(b.brewGoal);
   pourStop(true);pc.mid=null;pc.ratio=null;formRecipeSnapshot=b.recipeSnapshot||null;
-  editingId=b.id;formMethod=b.method;
-  document.getElementById('form-title').textContent='edit brew';
+  editingId=b.id;formPreviousBrewId=null;formMethod=b.method;
+  document.getElementById('form-title').textContent='correct brew';
+  document.getElementById('f-save').textContent='save correction';
   setVal('f-title',b.title||'');
   setVal('f-dose',b.dose);setVal('f-yield',b.yield);setVal('f-ratio',b.ratio);
   setVal('f-time',b.time);setVal('f-temp',b.temp);setVal('f-notes',b.notes);
@@ -197,14 +207,17 @@ function openEdit(b){
   // papier en water hebben geen veld meer; van oudere brews gooien we ze niet weg
   formOud={paper:b.paper||'',water:b.water||''};
   formBed=b.bed||null;formCup=b.cup||null;
-  setVal('f-score',b.score||8);
-  document.getElementById('score-big').textContent=(+(b.score||8)).toFixed(1);
+  setVal('f-score',b.score??8);
+  document.getElementById('score-big').textContent=(+(b.score??8)).toFixed(1);
   formBean=b.beanId||null;document.getElementById('pcard-bean').open=!beanById(formBean);
   document.getElementById('filter-gear').open=false;formTags=Array.isArray(b.tags)?[...b.tags]:[];wheelOpen=null;
   formCustom=Array.isArray(b.custom)?JSON.parse(JSON.stringify(b.custom)):[];
   pendingTarget=b.target||null;
   formPrep=b.prep?JSON.parse(JSON.stringify(b.prep)):{};
   renderFormMethods();renderFormBeans();renderFormTags();renderCustomFields();renderDialInHint();renderFormMolens();applyAIVisibility();go('form');
+  pcOpen.log=true;renderCards();
+  const log=document.getElementById('compact-log');
+  if(!log.hidden)log.open=true;
 }
 function renderCustomFields(){
   const el=document.getElementById('custom-fields');if(!el)return;
@@ -612,7 +625,7 @@ function openRecipe(id,mid){
     const water=basis?Math.round(basis.dose*basis.ratio):250;
     recBewerk={id:null,mid:methode,
       stappen:basis?basis.stappen.map(x=>({t:x.t,g:x.p?Math.round(water*x.p):'',k:x.k,klep:x.klep||'',d:x.d})):[]};
-    setVal('rec-naam',basis?('my '+basis.naam.toLowerCase()):'my brew idea');
+    setVal('rec-naam',basis?('my '+basis.naam.toLowerCase()):'my recipe');
     setVal('rec-dose',basis?basis.dose:15);setVal('rec-water',water);
     setVal('rec-temp',basis?basis.temp:94);setVal('rec-maling',basis?basis.maling:'medium');
     setVal('rec-over','');
@@ -624,7 +637,7 @@ function openRecipe(id,mid){
     recBewerk.houding=(basis&&basis.houding)||'normaal';
     recBewerk.metSwitch=recBewerk.stappen.some(x=>x.klep);
   }
-  document.getElementById('rec-title').textContent=(best&&best.eigen)?'edit brew idea':'own brew idea';
+  document.getElementById('rec-title').textContent=(best&&best.eigen)?'edit recipe':'own recipe';
   document.getElementById('rec-del').style.display=(best&&best.eigen)?'block':'none';
   recOnthoud();
   recMethods();recMolens();recHouding();recSteps();applyAIVisibility();
@@ -841,7 +854,7 @@ function recAdd(){
   recSteps();
 }
 function recDel(i){recBewerk.stappen.splice(i,1);recSteps();}
-function cancelRecipe(){const t=recTerug;recBewerk=null;recTerug=null;goBack(t||'recipes');}
+function cancelRecipe(){const t=recTerug;recBewerk=null;recTerug=null;goBack(t||'brews');}
 /* Terug naar het formulier met dit recept in de hand: pc.mid leegmaken laat
    pourInit opnieuw opbouwen, en recVers zorgt dat de getallen die je net
    opschreef het formulier ook echt vullen. Dat is het hele punt -- wat in de
@@ -877,21 +890,21 @@ function saveRecipe(){
   if(i>=0)state.recipes[i]=r;else state.recipes.push(r);
   if(!state.lastRecipe)state.lastRecipe={};
   state.lastRecipe[r.mid]=r.id;
-  save();toast('\u2713 brew idea saved');
+  save();toast('\u2713 recipe saved');
   const terug=recTerug;recBewerk=null;recTerug=null;
   if(terug==='form')terugNaarBrew(r.id);
   else if(terug==='dialin'){pendingTarget={dose:String(r.dose),yield:String(Math.round(r.dose*r.ratio)),time:r.tijd||'',grind:r.stand||''};go('dialin');renderDiGoal();}
-  else{pc.mid=null;go('recipes');}
+  else{pc.mid=null;goBack('brews');}
 }
 function delRecipe(){
   if(!recBewerk||!recBewerk.id)return;
-  if(!confirm('delete this brew idea?'))return;
+  if(!confirm('delete this recipe?'))return;
   state.recipes=(state.recipes||[]).filter(x=>x.id!==recBewerk.id);
   const mid=recBewerk.mid;
   if(state.lastRecipe&&state.lastRecipe[mid]===recBewerk.id)delete state.lastRecipe[mid];
   const terug=recTerug;
-  save();toast('brew idea deleted');recBewerk=null;recTerug=null;pc.mid=null;
-  if(terug==='form')terugNaarBrew(null);else go('recipes');
+  save();toast('recipe deleted');recBewerk=null;recTerug=null;pc.mid=null;
+  if(terug==='form')terugNaarBrew(null);else goBack('brews');
 }
 /* De AI schrijft het schema, jij houdt de pen. Alles komt in dezelfde lijst
    terecht, dus elke regel blijft daarna aan te passen.                     */
@@ -1576,9 +1589,9 @@ function pourSteps(){
   renderPourTimeline();
   document.getElementById('pc-btn').disabled=!pc.steps.length&&!pc.run;
   if(!pc.steps.length){
-    el.innerHTML='<div class="rec-empty">no schedule yet — open <b>brew idea</b> above and write '+
+    el.innerHTML='<div class="rec-empty">no schedule yet — open <b>recipe</b> above and write '+
       'how you brew this. Every step you put there lands here, and the clock runs it with you.</div>';
-    if(of0)of0.textContent='Add a step under Brew idea to start.';
+    if(of0)of0.textContent='Add a step under Recipe to start.';
     return;
   }
   const cur=pourCur();

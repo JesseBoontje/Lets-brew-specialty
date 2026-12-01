@@ -1715,8 +1715,6 @@ html.randen .sketch.rand-on{filter:none;}
 .route-ic img{max-height:40px;max-width:40px;mix-blend-mode:multiply;}
 
 /* Brews-tab: my brews / brew ideas, even breed */
-.brews-kant{margin:4px 0 14px;}
-.brews-kant button{flex:1;}
 
 /* account & sync (vlag account) */
 #acct-card .acct-wie{font-size:17px;margin:6px 0 2px;}
@@ -1886,3 +1884,5 @@ html.randen .sketch.rand-on{filter:none;}
 .auth-passkey,.auth-privacy{margin:5px 0;}
 .auth-passkey summary,.auth-privacy summary{padding:10px 0;cursor:pointer;}
 .auth-feedback{border-left:2px solid var(--accent-soft);padding-left:8px;}
+
+.home-acties>[data-ws="new-brew"]{grid-column:1 / -1;}

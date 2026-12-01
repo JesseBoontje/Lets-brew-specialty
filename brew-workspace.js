@@ -1,11 +1,11 @@
 'use strict';
 // One workspace for plans (recipes), ingredients (beans), and measured history.
 const BrewWorkspace=(()=>{
- const roots=['home','beans','recipes','brews','learn','feed','profile'];
+ const roots=['home','beans','brews','learn','feed','profile'];
  const originalGo=go,originalBeanRender=renderBeans,originalProfile=renderProfile,originalHome=renderHome;
- const h=esc,allRecipes=()=>state.recipes.concat(ALLE_RECEPTEN());
+ const h=esc;
  let root='home',frames=[],cursor=-1,restoring=false,chatBusy=false,pending=null;
- let libraryFamily='all',librarySource='all',libraryMethod='all',beanShelf='active';
+ let beanShelf='active';
  let selection={beanId:null,methodId:null,recipeId:null},chat=[],coachRevision=0;
  // Dedicated baselines: a moka pot and pad machine are not espresso machines.
  FILTER_RECIPES.push({id:'base-moka',fam:'filter',naam:'Mokka pot: rustig beginnen',voor:['perculator'],dose:18,ratio:150/18,temp:95,maling:'medium-fijn',over:'Voorbeeld voor een kleine mokka pot. Vul altijd volgens de inhoud van jouw pot; water blijft onder het veiligheidsventiel. Niet tampen.',stappen:[{t:0,p:1,k:'dose',d:'Vul de boiler onder het ventiel en de korf losjes met koffie.'},{t:0,p:0,k:'wacht',d:'Verwarm rustig; sluit en hanteer de hete pot voorzichtig.'},{t:150,p:0,k:'stop',d:'Haal van de warmtebron zodra de straal lichter wordt; de tijd is een richtwaarde.'}]},{id:'base-pads',fam:'filter',naam:'Koffiepad: één kop',voor:['senseo'],dose:7.5,ratio:120/7.5,temp:90,maling:'voorgemalen in de pad',over:'Voorbeeld: één geschikte pad en de éénkopsstand. Padgewicht, waterhoeveelheid en temperatuur hangen af van je machine; controleer de verpakking en handleiding.',stappen:[{t:0,p:0,k:'dose',d:'Plaats één passende pad volgens de handleiding en laat de machine opwarmen.'},{t:0,p:1,k:'wacht',d:'Kies de éénkopsstand; de machine bepaalt de doorloop.'},{t:40,p:0,k:'stop',d:'Neem de kop wanneer de machine klaar is; dit is geen espresso dial-in.'}]});
@@ -14,14 +14,13 @@ const BrewWorkspace=(()=>{
  .ws-note{font-size:16px;line-height:1.4;color:var(--ink-soft);margin:9px 0 16px}.ws-card{border:1.5px solid var(--line);border-radius:18px;background:var(--card);padding:16px;margin:12px 0}.ws-card h2{font-size:23px;margin:0 0 6px}.ws-card p{margin:7px 0}.ws-coach-steps{padding-left:22px}.ws-form .ws-actions button:disabled{opacity:.6;cursor:default}.ws-meta{font-size:13px;line-height:1.5;color:var(--ink-soft)}.ws-card summary{cursor:pointer;min-height:44px;padding:9px 0}.ws-transcript{white-space:pre-wrap;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.ws-user{border-left:3px solid var(--line);padding-left:12px;margin:14px 0}.ws-answer{margin:14px 0;padding:14px;background:var(--card);border-radius:14px}.ws-form{display:grid;gap:10px}.ws-form label{font-size:16px}.ws-form select,.ws-form textarea,.ws-form input{box-sizing:border-box;width:100%;min-width:0;font-family:inherit;font-size:16px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}.ws-form textarea{min-height:100px}.ws-status{font-size:14px;line-height:1.4;min-height:20px}.nav{padding-bottom:max(22px,env(safe-area-inset-bottom))}.nav button{flex:1;min-width:0;min-height:44px}.nav .ws-nav-label{font-size:11px}.ws-pill{font-size:12px;padding:3px 7px;border-radius:8px;border:1px solid var(--line)}.ws-key-link{background:none;border:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.ws-setup-group{border:1px solid var(--line);border-radius:16px;padding:12px;margin:14px 0}.ws-setup-group>summary{font-size:23px;cursor:pointer;padding:8px 0}.ws-card:focus-visible,button:focus-visible{outline:3px solid var(--ink-soft);outline-offset:3px}@media(prefers-reduced-motion:reduce){.phone{transition:none!important}}
  `;document.head.append(style);
  function addPage(id,title,content){const page=document.createElement('div');page.id='page-'+id;page.className='hidden';page.style.cssText='flex:1;min-height:0;display:flex;flex-direction:column';page.innerHTML='<div class="statusbar"><span>▤ ◗ ▮</span></div><div class="screen"><div class="form-head"><h1 class="title hand">'+title+'</h1><button type="button" data-ws="back">Back</button></div>'+content+'</div>';document.querySelector('.phone').insertBefore(page,document.getElementById('nav'));pages.push(id);return page;}
- addPage('recipes','Brews','<p class="ws-note">A brew idea is your plan. Every brew and dial-in attempt you make lands under my brews.</p><div class="ws-actions"><button data-ws="new-recipe">＋ Own brew idea</button><button data-ws="coach">Ask the coffee coach</button><button data-ws="methods">Brew methods</button></div><label for="ws-recipe-method">Brew method</label><select id="ws-recipe-method" style="min-height:44px;max-width:100%"></select><label for="ws-recipe-search">Search brew ideas</label><input id="ws-recipe-search" type="search" placeholder="Name or brew method"><div class="ws-filters" id="ws-family"></div><div class="ws-filters" id="ws-source"></div><div id="ws-recipe-list"></div>');
  addPage('assistant','Coffee coach','<p class="ws-note">Find a brew method and recipe for your coffee. After brewing, use the result to adjust your next cup.</p><div class="ws-form"><label>Bean<select id="ws-ai-bean"></select></label><label>Brew method<select id="ws-ai-method"></select></label><label>Taste goal (optional)<input id="ws-ai-goal" maxlength="160" placeholder="e.g. bring out the jasmine or get more body"></label><div class="ws-actions"><button id="ws-ai-recommend" data-ws="recommend" disabled>Suggest a method &amp; recipe</button></div><details><summary>What data is shared?</summary><p class="ws-note">Relevant beans, tasting notes, equipment, brew history and Learn excerpts. Public research uses a coffee topic; private notes and measurements stay out of the web query.</p></details><form id="ws-ai-form"><label for="ws-ai-question">Your question</label><textarea id="ws-ai-question" maxlength="3000" placeholder="For example: what will bring out the citrus in this coffee?"></textarea><div class="ws-actions ws-vraag-rij"><button id="ws-ai-send" class="ws-vraag" type="submit"><svg viewBox="0 0 24 24" class="acic" aria-hidden="true"><path d="M3.8 6.3 Q3.4 4.3 5.3 4.1 Q12 3.6 18.7 4.1 Q20.6 4.3 20.1 6.2 M20.2 5.7 Q20.4 10 20.1 14.2 Q20.3 15.8 18.4 16 Q13 16.3 8.9 16.1 Q6.8 18.2 4.6 20 Q5.3 17.6 5.3 15.9 Q3.5 15.7 3.9 14.1 Q3.5 9.8 4.1 5.5"/><path d="M7.3 8.3 Q11.5 7.9 16.2 8.5 M7.3 11.6 Q10.6 11.2 13.8 11.8" opacity="0.6"/></svg><span id="ws-ai-send-t">Ask with my AI key</span></button></div></form><p id="ws-ai-status" class="ws-status" role="status"></p><div id="ws-ai-answer" class="ws-transcript" aria-live="polite"></div><div id="ws-ai-recipe"></div></div>');
  addPage('discovery','Find coffee','<p class="ws-note">Two ways to explore the same world of coffee. Then save a bean to your shelf or wish list.</p><div class="ws-actions"><button data-ws="find-map">On the map</button><button data-ws="find-questions">Five questions</button></div>');
  // Use existing illustrations and one concise label per destination.
  const nav=document.getElementById('nav'),icons={};for(const b of nav.querySelectorAll('button'))icons[b.dataset.p]=b.querySelector('.ic')?.innerHTML||'';
  // Feed (stap 2) staat alleen in de balk als de vlag social aan staat; Learn blijft staan.
  const navRoots=['home','beans','brews','feed','learn','profile'],navNaam={home:'Home',beans:'Beans',brews:'Brews',learn:'Learn',feed:'Feed',profile:'Settings'};nav.innerHTML=navRoots.map(id=>'<button type="button" data-p="'+id+'"'+(id==='feed'?' id="nav-feed" style="display:none"':'')+'><span class="ic">'+(icons[id]||icons.brews)+'</span><span class="ws-nav-label">'+navNaam[id]+'</span></button>').join('');
- nav.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;let p=b.dataset.p;if(p==='brews'){try{if(localStorage.getItem('scc_brews_kant')==='ideas')p='recipes';}catch(_){}}go(p);});
+ nav.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)go(b.dataset.p);});
  const navKey='scc_nav_frames', resumeKey='scc_screen_resume';
  let resumeIndex=null,backPending=false,lastPop=0,beanDraftFinished=false,beanDraftGeneration=0;
  const resumable=page=>roots.includes(page)||['cupping','beanform','choosebean','methods','gallery','discovery','beanpick','finder'].includes(page)||Boolean(page?.startsWith('learn'));
@@ -97,9 +96,10 @@ const BrewWorkspace=(()=>{
   history[replace||cursor===0?'replaceState':'pushState']({brewWorkspace:true,index:cursor},'',url);
   persistNavigation();
  }
- function activate(){const r=root==='recipes'?'brews':root;for(const b of nav.querySelectorAll('[data-p]'))b.classList.toggle('on',b.dataset.p===r);for(const k of document.querySelectorAll('[data-ws="brews-kant"]'))k.classList.toggle('selected',(k.dataset.value==='ideas')===(currentPage==='recipes'));}
- function routeRoot(page){if(roots.includes(page))return page;if(['form','dialin','choosebean'].includes(page))return 'home';if(['recipe','methods'].includes(page))return 'recipes';if(page==='beanform'||page==='beanpick'||page==='finder'||page==='discovery')return 'beans';if(page.startsWith('learn')||page==='cupping')return 'learn';if(page==='detail')return root==='beans'?'beans':'brews';if(page==='person')return root==='feed'?'feed':'profile';return root;}
+ function activate(){for(const b of nav.querySelectorAll('[data-p]'))b.classList.toggle('on',b.dataset.p===root);}
+ function routeRoot(page){if(roots.includes(page))return page;if(['form','dialin','choosebean'].includes(page))return 'home';if(page==='recipe')return 'brews';if(page==='methods')return 'home';if(page==='beanform'||page==='beanpick'||page==='finder'||page==='discovery')return 'beans';if(page.startsWith('learn')||page==='cupping')return 'learn';if(page==='detail')return root==='beans'?'beans':'brews';if(page==='person')return root==='feed'?'feed':'profile';return root;}
  go=function(page,isBack=false,replace=false){
+  if(page==='recipes')page='brews';
   if(!pages.includes(page))return;
   const previous=currentPage;
   if(!restoring&&previous==='welcome'&&resumeIndex!==null&&frames[resumeIndex]?.page===page){
@@ -107,7 +107,7 @@ const BrewWorkspace=(()=>{
   }
   if(!replace&&!restoring&&previous!=='welcome')remember();
   root=routeRoot(page);originalGo(page,true);
-  if(page==='recipes')renderLibrary();if(page==='assistant')renderCoach();if(page==='brews')renderAll();activate();
+  if(page==='assistant')renderCoach();activate();
   if((page!==previous||replace)&&!isBack&&visibleScreen())visibleScreen().scrollTop=0;
   if(!restoring&&page!=='welcome'&&(previous!==page||replace)){
    recordFrame(replace);
@@ -128,7 +128,7 @@ const BrewWorkspace=(()=>{
      cup.stage=f.cupView.stage;cup.past=f.cupView.past;cup.picks=[...f.cupView.picks];
     }
    }
-   if(f.page==='detail'&&f.detail&&currentDetail!==f.detail)openDetail(f.detail);
+   if(f.page==='detail'&&f.detail&&state.brews.some(b=>b.id===f.detail))openDetail(f.detail);
    else go(f.page,true);
    if(f.recipeDraft){recBewerk=structuredClone(f.recipeDraft);recTerug=f.recipeReturn;recMethods();recMolens();recSteps();}
    restoreFields(f.inputs);root=f.root;activate();
@@ -140,7 +140,7 @@ const BrewWorkspace=(()=>{
   lastPop=performance.now();backPending=false;
   if(e.state?.brewWorkspace&&frames[e.state.index]&&e.state.index!==cursor)restore(e.state.index);
  });
- goBack=function(fallback=routeRoot(currentPage)==='recipes'?'brews':routeRoot(currentPage)){
+ goBack=function(fallback=routeRoot(currentPage)){
   if(backPending)return;
   if(cursor>0&&history.state?.brewWorkspace){
    backPending=true;history.back();setTimeout(()=>{backPending=false;},650);
@@ -157,7 +157,7 @@ const BrewWorkspace=(()=>{
   recordFrame(replace);keepDraft();
  }
  function initialPage(){
-  const target=location.hash.slice(1), saved=history.state?.brewWorkspace?readLocal(sessionStorage,navKey):null;
+  const hash=location.hash.slice(1), target=hash==='recipes'?'brews':hash, saved=history.state?.brewWorkspace?readLocal(sessionStorage,navKey):null;
   const d=readLocal(localStorage,'scc_draft_cupping');
   if(d){
    const {running,...values}=d;
@@ -168,8 +168,9 @@ const BrewWorkspace=(()=>{
    }
   }
   const index=history.state?.index;
-  if(saved?.[index]?.page===target&&resumable(target)){
-   frames=saved.map(f=>resumable(f.page)?f:{...f,page:f.root,scroll:0,cupView:null});
+  if(saved?.[index]?.page===hash&&resumable(target)){
+   if(hash!==target)history.replaceState(history.state,'',location.pathname+location.search+'#'+target);
+   frames=saved.map(f=>f.page==='recipes'||f.root==='recipes'?{...f,page:'brews',root:'brews',cupView:null}:resumable(f.page)?f:{...f,page:f.root,scroll:0,cupView:null});
    resumeIndex=index;return target;
   }
   if(!target){
@@ -197,15 +198,8 @@ const BrewWorkspace=(()=>{
  window.addEventListener('pagehide',remember);
  // All brewed cups remain visible; an empty bean bag never archives history.
  brewCardNew=function(b){const m=methodById(b.method),title=b.title||brewBoonNaam(b)||m.name||'brew';return '<button type="button" class="ws-card" style="display:block;width:100%;text-align:left;color:var(--ink);font:inherit" data-ws="brew" data-id="'+h(b.id)+'"><span class="hand" style="font-size:23px">'+h(title)+'</span><span class="ws-meta" style="display:block">'+[h(m.name||''),h(timeAgo(b.ts))].filter(Boolean).concat(b.dialIn?'dial-in attempt':'brew').join(' · ')+(b.recipeSnapshot?' · '+h(b.recipeSnapshot.naam):'')+'</span><span class="ws-meta">'+h(b.dose||'—')+' g → '+h(b.yield||'—')+' g · '+h(b.time||'—')+(b.grind&&b.grindMeasured!==false?' · grind '+h(b.grind)+(b.grinder?' on '+h(b.grinder):''):'')+(b.score?' · '+h(b.score)+'/10':'')+'</span></button>';};
- renderAll=function(){renderFilterChips();renderSortChips();document.getElementById('sort-bar').style.display=state.brews.length>1?'flex':'none';document.getElementById('brew-search-wrap').style.display='flex';const q=(document.getElementById('brew-search')?.value||'').trim().toLowerCase();const found=zichtbareBrews().filter(b=>(filterMethod==='all'||b.method===filterMethod)&&[b.title,b.beans,b.notes,b.grind,b.grinder,methodById(b.method).name].join(' ').toLowerCase().includes(q)).sort(brewSorter());document.getElementById('all-list').innerHTML=(q||typeof unlinkedHTML!=='function'?'':unlinkedHTML())+(found.map(brewCardNew).join('')||'<p class="ws-note">No matching brews yet. Start a new brew from Home or a brew idea.</p>');const legacy=[];for(const[key,attempts]of Object.entries(state.dialLog||{})){const split=key.indexOf('|'),beanId=key.slice(0,split),mid=key.slice(split+1);if(filterMethod!=='all'&&mid!==filterMethod)continue;for(const attempt of attempts)if(!state.brews.some(b=>b.ts===attempt.ts&&b.method===mid&&(b.beanId||'')===beanId))legacy.push({bean:beanById(beanId)?.name||'Unknown bean',method:methodById(mid).name,...attempt});}if(legacy.length)document.getElementById('all-list').innerHTML+='<details class="ws-card"><summary>Older dial-in measurements ('+legacy.length+')</summary><p class="ws-note">Measurements kept from older versions. Missing titles or notes are not made up.</p>'+legacy.sort((a,b)=>b.ts-a.ts).map(a=>'<p>'+h(a.bean)+' · '+h(a.method)+' · '+h(a.d||'—')+' g → '+h(a.y||'—')+' g · '+h(a.t||'—')+' · maalstand '+h(a.g||'—')+'</p>').join('')+'</details>';};
- function renderLibrary(){
-  const query=document.getElementById('ws-recipe-search').value.trim().toLowerCase();const methodSelect=document.getElementById('ws-recipe-method');methodSelect.innerHTML='<option value="all">All brew methods</option>'+state.methods.map(m=>'<option value="'+h(m.id)+'">'+h(m.name)+'</option>').join('');methodSelect.value=libraryMethod;
-  document.getElementById('ws-family').innerHTML=[['all','All'],['espresso','Espresso'],['filter','Filter']].map(([v,n])=>'<button data-ws="family" data-value="'+v+'" class="'+(libraryFamily===v?'selected':'')+'">'+n+'</button>').join('');
-  document.getElementById('ws-source').innerHTML=[['all','All brew ideas'],['own','Own brew ideas'],['base','Base brew ideas']].map(([v,n])=>'<button data-ws="source" data-value="'+v+'" class="'+(librarySource===v?'selected':'')+'">'+n+'</button>').join('');
-  const recipes=allRecipes().filter(r=>(libraryMethod==='all'||methodForRecipe(r)===libraryMethod)&&(libraryFamily==='all'||recipeFam(r)===libraryFamily)&&(librarySource==='all'||(librarySource==='own')===!!r.eigen)&&[r.naam,methodById(methodForRecipe(r)).name].join(' ').toLowerCase().includes(query));
-  document.getElementById('ws-recipe-list').innerHTML=recipes.map(r=>{const mid=methodForRecipe(r),bean=r.beanId?beanById(r.beanId):null;return '<article class="ws-card"><h2 class="hand">'+h(r.naam)+'</h2><div class="ws-meta">'+(recipeFam(r)==='espresso'?'Espresso':'Filter')+' · '+(r.eigen?'Own brew idea':'Base brew idea')+' · '+h(methodById(mid).name)+(bean?' · '+h(bean.name):'')+'</div><p>'+h(r.dose)+' g → '+h(Math.round(r.dose*r.ratio))+' g · '+h(r.temp)+' °C</p><details><summary>Steps and explanation</summary><p>'+h(r.over||'')+'</p><ol>'+(Array.isArray(r.stappen)?r.stappen:[]).map(st=>'<li>'+h(pourFmt(st.t))+' · '+h(st.d)+'</li>').join('')+'</ol></details><div class="ws-actions"><button data-ws="start-recipe" data-id="'+h(r.id)+'" '+(!mid?'disabled':'')+'>Brew with this idea</button><button data-ws="edit-recipe" data-id="'+h(r.id)+'">'+(r.eigen?'Edit':'Make my own version')+'</button><button data-ws="recipe-coach" data-id="'+h(r.id)+'">Discuss with AI</button></div></article>';}).join('')||'<p class="ws-note">No brew ideas for this choice.</p>';
- }
- function historyRecipeHTML(b){const r=b.recipeSnapshot,source=brewPlanSource(r?.source?.url,r?.source?.title);return '<section class="ws-card"><h2 class="hand">Brew idea for this brew</h2>'+(r?'<p>'+h(r.naam)+'</p>'+(b.brewGoal?'<p>Taste goal · '+h(b.brewGoal)+'</p>':'')+(source?'<p><a target="_blank" rel="noopener noreferrer" href="'+h(source.url)+'">'+h(source.title)+'</a></p>':'')+'<p class="ws-note">Recorded while brewing; later changes do not alter this overview.</p><ol>'+(Array.isArray(r.stappen)?r.stappen:[]).map(st=>'<li>'+h(pourFmt(st.t))+' · '+h(st.d)+'</li>').join('')+'</ol>':b.guide?'<p class="ws-note">Instructions recorded at the time</p><p>'+h(b.guide)+'</p>':'<p class="ws-note">No brew idea was kept with this older brew. The measured values stay visible.</p>')+'<div class="ws-actions"><button data-ws="recipe-from-brew" data-id="'+h(b.id)+'">Make this my own brew idea</button><button data-ws="detail-coach" data-id="'+h(b.id)+'">Discuss the result with AI</button></div></section>';}
+ renderAll=function(){renderFilterChips();renderSortChips();document.getElementById('sort-bar').style.display=state.brews.length>1?'flex':'none';document.getElementById('brew-search-wrap').style.display='flex';const q=(document.getElementById('brew-search')?.value||'').trim().toLowerCase();const found=zichtbareBrews().filter(b=>(filterMethod==='all'||b.method===filterMethod)&&[b.title,b.beans,b.notes,b.grind,b.grinder,methodById(b.method).name].join(' ').toLowerCase().includes(q)).sort(brewSorter());document.getElementById('all-list').innerHTML=(q||typeof unlinkedHTML!=='function'?'':unlinkedHTML())+(found.map(brewCardNew).join('')||'<p class="ws-note">No matching brews yet. Start a new brew from Home.</p>');const legacy=[];for(const[key,attempts]of Object.entries(state.dialLog||{})){const split=key.indexOf('|'),beanId=key.slice(0,split),mid=key.slice(split+1);if(filterMethod!=='all'&&mid!==filterMethod)continue;for(const attempt of attempts)if(!state.brews.some(b=>b.ts===attempt.ts&&b.method===mid&&(b.beanId||'')===beanId))legacy.push({bean:beanById(beanId)?.name||'Unknown bean',method:methodById(mid).name,...attempt});}if(legacy.length)document.getElementById('all-list').innerHTML+='<details class="ws-card"><summary>Older dial-in measurements ('+legacy.length+')</summary><p class="ws-note">Measurements kept from older versions. Missing titles or notes are not made up.</p>'+legacy.sort((a,b)=>b.ts-a.ts).map(a=>'<p>'+h(a.bean)+' · '+h(a.method)+' · '+h(a.d||'—')+' g → '+h(a.y||'—')+' g · '+h(a.t||'—')+' · maalstand '+h(a.g||'—')+'</p>').join('')+'</details>';};
+ function historyRecipeHTML(b){const r=b.recipeSnapshot,source=brewPlanSource(r?.source?.url,r?.source?.title);return '<section class="ws-card"><h2 class="hand">Recipe for this brew</h2>'+(r?'<p>'+h(r.naam)+'</p>'+(b.brewGoal?'<p>Taste goal · '+h(b.brewGoal)+'</p>':'')+(source?'<p><a target="_blank" rel="noopener noreferrer" href="'+h(source.url)+'">'+h(source.title)+'</a></p>':'')+'<p class="ws-note">Recorded while brewing; later changes do not alter this overview.</p><ol>'+(Array.isArray(r.stappen)?r.stappen:[]).map(st=>'<li>'+h(pourFmt(st.t))+' · '+h(st.d)+'</li>').join('')+'</ol>':b.guide?'<p class="ws-note">Instructions recorded at the time</p><p>'+h(b.guide)+'</p>':'<p class="ws-note">This older brew has measured values and no saved recipe.</p>')+'<div class="ws-actions"><button data-ws="recipe-from-brew" data-id="'+h(b.id)+'">Save a recipe from this brew</button><button data-ws="detail-coach" data-id="'+h(b.id)+'">Discuss the result with AI</button></div></section>';}
  function recipeFromBrew(id){const b=state.brews.find(x=>x.id===id);if(!b||!state.methods.some(m=>m.id===b.method)){toast('Add the brew method you used again first.');return;}openRecipe(null,b.method);const snap=b.recipeSnapshot;recBewerk.stappen=snap?snap.stappen.map(st=>({t:st.t,g:st.p?Math.round((b.yield||snap.dose*snap.ratio)*st.p):'',k:st.k,klep:st.klep||'',d:st.d})):[];recBewerk.beanId=b.beanId&&beanById(b.beanId)?b.beanId:null;setVal('rec-naam','Van '+(b.title||b.beans||methodById(b.method).name));setVal('rec-dose',b.dose||snap?.dose||'');setVal('rec-water',b.yield||(snap?Math.round(snap.dose*snap.ratio):''));setVal('rec-temp',b.temp||snap?.temp||'');setVal('rec-stand',b.grind||'');setVal('rec-over',snap?.over||'Afgeleid van gemeten waarden; voeg de ontbrekende receptstappen zelf toe.');setVal('rec-tijd',b.time||'');recSteps();}
  function startRecipe(id){const r=recipeById(id),mid=methodForRecipe(r);if(!r||!mid){toast('Turn on a matching brew method first.');return;}state.lastRecipe=state.lastRecipe||{};state.lastRecipe[mid]=id;save();beginBrew(mid);formBean=r.beanId&&beanById(r.beanId)?.inStock!==false?r.beanId:null;
   if(recipeFam(r)==='espresso'){pendingTarget={dose:String(r.dose),yield:String(Math.round(r.dose*r.ratio)),time:r.tijd||'',grind:r.stand||''};setVal('di-dose',r.dose);setVal('di-yield',Math.round(r.dose*r.ratio));setVal('di-grind',r.stand||'');renderDialIn();}
@@ -215,7 +209,7 @@ const BrewWorkspace=(()=>{
  function openCoach(options={}){
   selection={beanId:options.beanId||null,methodId:options.methodId||null,recipeId:options.recipeId||null,brewId:options.brewId||null};
   coachRevision++;chat=[];pending=null;
-  setVal('ws-ai-question',options.question||'');setVal('ws-ai-goal',options.goal||'');document.getElementById('ws-ai-answer').textContent='';document.getElementById('ws-ai-recipe').replaceChildren();go('assistant');document.getElementById('ws-ai-status').textContent=options.recipeId?'Selected brew idea: '+(recipeById(options.recipeId)?.naam||''):'';}
+  setVal('ws-ai-question',options.question||'');setVal('ws-ai-goal',options.goal||'');document.getElementById('ws-ai-answer').textContent='';document.getElementById('ws-ai-recipe').replaceChildren();go('assistant');document.getElementById('ws-ai-status').textContent=options.recipeId?'Selected recipe: '+(recipeById(options.recipeId)?.naam||''):'';}
  function renderCoach(){const b=document.getElementById('ws-ai-bean'),m=document.getElementById('ws-ai-method');b.innerHTML='<option value="">No specific bean</option>'+state.beans.map(x=>'<option value="'+h(x.id)+'">'+h(x.name)+(x.inStock===false?' (empty bag)':'')+'</option>').join('');m.innerHTML='<option value="">Recommend a method</option>'+state.methods.filter(x=>x.on).map(x=>'<option value="'+h(x.id)+'">'+h(x.name)+'</option>').join('');b.value=selection.beanId||'';m.value=selection.methodId||'';updateCoachActions();askLabel();}
  // knoptekst volgt wie er antwoordt: Lets Brew AI (sleutel op de server) of je eigen sleutel
  function askLabel(){const t=document.getElementById('ws-ai-send-t');if(!t)return;let lb=false;try{lb=!!aiAanbieder().server;}catch(_){}t.textContent=lb?'Ask Lets Brew AI':'Ask with my AI key';}
@@ -296,7 +290,7 @@ const BrewWorkspace=(()=>{
     ${setup.map(([label,value])=>`<p>${label} · ${h(value)}</p>`).join('')}
     ${recipe.over?`<p>${h(recipe.over)}</p>`:''}
     <details><summary>Recipe steps</summary><ol class="ws-coach-steps">${recipe.stappen.map(step=>`<li>${h(pourFmt(step.t))} · ${h(step.d)}${step.p?' · '+h(Math.round(step.p*recipe.dose*recipe.ratio))+' g':''}</li>`).join('')}</ol></details>
-    <div class="ws-actions"><button data-ws="brew-proposal" ${beanById(recipe.beanId)?.inStock===false?'disabled':''}>Brew this recipe</button><button data-ws="save-proposal">Save as own brew idea</button><button data-ws="edit-proposal">Edit first</button><button data-ws="discard-proposal">Discard</button></div></article>`;
+    <div class="ws-actions"><button data-ws="brew-proposal" ${beanById(recipe.beanId)?.inStock===false?'disabled':''}>Brew this recipe</button><button data-ws="save-proposal">Save recipe for this method</button><button data-ws="edit-proposal">Edit first</button><button data-ws="discard-proposal">Discard</button></div></article>`;
  }
  function brewProposal(){
   const recipe=pending;if(!recipe)return;
@@ -349,7 +343,14 @@ const BrewWorkspace=(()=>{
   }catch(e){if(revision===coachRevision)status.textContent=e.message||'The answer could not be processed.';}
   finally{chatBusy=false;button.disabled=false;updateCoachActions();}
  }
- function saveProposal(){if(!pending)return;const recipe=structuredClone(pending);state.recipes.push(recipe);save();pending=null;document.getElementById('ws-ai-recipe').textContent='Brew idea saved. Find it under Brews → brew ideas.';}
+ async function saveProposal(){
+  if(!pending)return;
+  const recipe=structuredClone(pending);
+  pending=null;
+  state.recipes.push(recipe);state.lastRecipe??={};state.lastRecipe[recipe.mid]=recipe.id;
+  const saved=await save();
+  if(saved&&currentPage==='assistant'&&!pending)document.getElementById('ws-ai-recipe').textContent='Recipe saved for '+methodById(recipe.mid).name+'.';
+ }
  // Reuse the same validated recipe proposal in the editor for espresso and filter.
  aiRecipeSchema=async function(){const mid=recBewerk.mid,bean=formBean;openCoach({beanId:bean,methodId:mid});document.getElementById('ws-ai-question').value='Maak een '+(methodFamily(mid)==='espresso'?'espresso':'filter')+'recept voor deze methode, boon en mijn apparatuur.';await ask(document.getElementById('ws-ai-question').value);};
  function editProposal(){if(!pending)return;const r=pending;openRecipe(null,r.mid);if(r.houding)recPickHouding(r.houding);recBewerk.stappen=(Array.isArray(r.stappen)?r.stappen:[]).map(st=>({t:st.t,g:st.p?Math.round(r.dose*r.ratio*st.p):'',k:st.k,klep:st.klep||'',d:st.d}));setVal('rec-naam',r.naam);setVal('rec-dose',r.dose);setVal('rec-water',Math.round(r.dose*r.ratio));setVal('rec-temp',r.temp);setVal('rec-maling',r.maling);setVal('rec-stand',r.stand);setVal('rec-over',r.over);setVal('rec-tijd',r.tijd);recBewerk.beanId=r.beanId;recSteps();}
@@ -363,8 +364,7 @@ const BrewWorkspace=(()=>{
   updateCoachActions();
  });
  document.getElementById('ws-ai-form').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('ws-ai-question').value.trim();if(q)ask(q);});
- document.getElementById('ws-recipe-search').addEventListener('input',renderLibrary);document.getElementById('ws-recipe-method').addEventListener('change',e=>{libraryMethod=e.target.value;renderLibrary();});
- document.addEventListener('click',e=>{const b=e.target.closest('[data-ws]');if(!b)return;const id=b.dataset.id;switch(b.dataset.ws){case'recipe-from-brew':recipeFromBrew(id);break;case'detail-coach':{const b=state.brews.find(x=>x.id===id);openCoach({beanId:b?.beanId,methodId:b?.method,recipeId:b?.recipeId,brewId:b?.id,goal:b?.brewGoal});break;}case'new-brew':go('choosebean');break;case'new-bean':openBeanForm(false,'home');break;case'start-method':beginBrew(id);break;case'discovery':go('discovery');break;case'find-map':go('beanpick');break;case'find-questions':fdOpen();break;case'back':goBack();break;case'brews-kant':{const v=b.dataset.value==='ideas'?'ideas':'my';try{localStorage.setItem('scc_brews_kant',v);}catch(_){}go(v==='ideas'?'recipes':'brews');break;}case'family':libraryFamily=b.dataset.value;renderLibrary();break;case'source':librarySource=b.dataset.value;renderLibrary();break;case'shelf':beanShelf=b.dataset.value;renderBeans();break;case'brew':openDetail(id);break;case'new-recipe':openRecipe(null,state.methods.find(m=>m.on)?.id);break;case'methods':go('methods');break;case'coach':openCoach();break;case'recommend':{const scope=selected();if(scope.beanId)ask(scope.methodId?'Stel een passend recept voor voor deze boon en methode.':'Kies de beste zetmethode voor deze boon en stel een passend recept voor.',true);break;}case'brew-proposal':brewProposal();break;case'recipe-coach':{const r=recipeById(id);openCoach({beanId:r.beanId,methodId:methodForRecipe(r),recipeId:r.id});document.getElementById('ws-ai-question').value='Hoe kan ik het recept '+r.naam+' verbeteren op basis van mijn eerdere brews?';break;}case'start-recipe':startRecipe(id);break;case'edit-recipe':openRecipe(id,methodForRecipe(recipeById(id)));break;case'save-proposal':saveProposal();break;case'edit-proposal':editProposal();break;case'discard-proposal':pending=null;document.getElementById('ws-ai-recipe').replaceChildren();break;}});
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-ws]');if(!b)return;const id=b.dataset.id;switch(b.dataset.ws){case'recipe-from-brew':recipeFromBrew(id);break;case'detail-coach':{const b=state.brews.find(x=>x.id===id);openCoach({beanId:b?.beanId,methodId:b?.method,recipeId:b?.recipeId,brewId:b?.id,goal:b?.brewGoal});break;}case'new-brew':go('choosebean');break;case'new-bean':openBeanForm(false,'home');break;case'start-method':beginBrew(id);break;case'discovery':go('discovery');break;case'find-map':go('beanpick');break;case'find-questions':fdOpen();break;case'back':goBack();break;case'shelf':beanShelf=b.dataset.value;renderBeans();break;case'brew':openDetail(id);break;case'new-recipe':openRecipe(null,state.methods.find(m=>m.on)?.id);break;case'methods':go('methods');break;case'coach':openCoach();break;case'recommend':{const scope=selected();if(scope.beanId)ask(scope.methodId?'Stel een passend recept voor voor deze boon en methode.':'Kies de beste zetmethode voor deze boon en stel een passend recept voor.',true);break;}case'brew-proposal':brewProposal();break;case'save-proposal':saveProposal();break;case'edit-proposal':editProposal();break;case'discard-proposal':pending=null;document.getElementById('ws-ai-recipe').replaceChildren();break;}});
  function addAction(parent,label,action,navIcon){
   const button=document.createElement('button');
   button.type='button';button.className='ws-button';button.dataset.ws=action;
@@ -375,17 +375,17 @@ const BrewWorkspace=(()=>{
   button.append(label);
   parent.append(button);
  }
- // Make the main entities visible without repeating the recipe catalog in logbook.
- const home=document.querySelector('#page-home .screen'),actions=document.createElement('div');actions.className='ws-actions home-acties';addAction(actions,'new brew','new-brew','brews');addAction(actions,'brew ideas','library');addAction(actions,'new bean','new-bean','beans');addAction(actions,'Coffee coach','coach');
+ // Home keeps separate actions for starting a brew and creating a bean.
+ const home=document.querySelector('#page-home .screen'),actions=document.createElement('div');actions.className='ws-actions home-acties';addAction(actions,'new brew','new-brew','brews');addAction(actions,'new bean','new-bean','beans');addAction(actions,'Coffee coach','coach');
  const homeCoach=actions.querySelector('[data-ws="coach"]');
  homeCoach.classList.add('home-coach-entry');
  const coachCaption=document.createElement('small');
  coachCaption.textContent='method & recipe';
- homeCoach.append(coachCaption);actions.querySelector('[data-ws="library"]').addEventListener('click',()=>{try{localStorage.setItem('scc_brews_kant','ideas');}catch(_){}go('recipes');});home.insertBefore(actions,document.querySelector('#page-home .methods'));
- const logTitle=document.querySelector('#page-brews h1');if(logTitle)logTitle.textContent='Brews';const kantHTML='<div class="ws-filters brews-kant"><button type="button" data-ws="brews-kant" data-value="my">my brews</button><button type="button" data-ws="brews-kant" data-value="ideas">brew ideas</button></div>';for(const kop of [logTitle,document.querySelector('#page-recipes .form-head')]){if(kop)kop.insertAdjacentHTML('afterend',kantHTML);}const recBack=document.querySelector('#page-recipes .form-head [data-ws="back"]');if(recBack)recBack.remove();
+ homeCoach.append(coachCaption);home.insertBefore(actions,document.querySelector('#page-home .methods'));
+ const logTitle=document.querySelector('#page-brews h1');if(logTitle)logTitle.textContent='My brews';
  const logSub=document.querySelector('#page-brews .subtitle');if(logSub)logSub.textContent='Every brew and dial-in attempt. Also when the bag is finished.';
  const beanTitle=document.querySelector('#page-beans h1');if(beanTitle)beanTitle.textContent='Beans';
- const recipeSub=document.querySelector('#page-recipe .subtitle');if(recipeSub)recipeSub.textContent='One layout for espresso and filter. A brew idea is a plan; what you actually brewed is under my brews.';
+ const recipeSub=document.querySelector('#page-recipe .subtitle');if(recipeSub)recipeSub.textContent='Edit the plan you want to use for this brew method.';
  renderGaHelp=function(){const el=document.getElementById('ga-help-body');if(!el)return;el.innerHTML='<p class="ws-note">Quick check: glossy microfoam, a calm whirlpool and the spout low when you pour.</p><button class="ws-button" data-ws="milk-lesson">See the full milk and pouring lesson</button>';};
  document.addEventListener('click',e=>{if(e.target.closest('[data-ws="milk-lesson"]'))go('learn-latte');});
  originalProfile && (renderProfile=function(){originalProfile();for(const id of ['ai-toggle','reminder-toggle']){const el=document.getElementById(id);el?.setAttribute('aria-pressed',String(el.classList.contains('on')));}});
@@ -397,5 +397,5 @@ const BrewWorkspace=(()=>{
  const discoverCard=document.getElementById('beanpick-card');if(discoverCard){discoverCard.onclick=()=>go('discovery');const title=discoverCard.querySelector('.lc-t');if(title)title.textContent='Find coffee';}
  for(const [id,label]of [['ai-toggle','Turn AI on or off'],['reminder-toggle','Turn the daily reminder on or off']]){const old=document.getElementById(id);if(!old)continue;const b=document.createElement('button');b.type='button';b.id=id;b.className=old.className;b.style.padding='0';b.innerHTML=old.innerHTML;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed','false');b.onclick=()=>id==='ai-toggle'?toggleAI():toggleReminder();old.replaceWith(b);}
  const keyNote=document.createElement('p');keyNote.className='ws-note';keyNote.textContent='Every user pays for their own API credit. A ChatGPT subscription includes no OpenAI API credit. Keys stay in this tab only; enter them again after a reload.';(document.getElementById('ai-eigen')||document.getElementById('ai-key-wrap')).prepend(keyNote);
- return{aiScope,historyRecipeHTML,initialPage,swipeBack,cuppingStep,keepDraft,beginBeanDraft,finishBeanDraft,loadBeanDraft,openCoach,withContext,startRecipe,renderLibrary,recipePrompt,saveProposal};
+ return{aiScope,historyRecipeHTML,initialPage,swipeBack,cuppingStep,keepDraft,beginBeanDraft,finishBeanDraft,loadBeanDraft,openCoach,withContext,startRecipe,recipePrompt,saveProposal};
 })();

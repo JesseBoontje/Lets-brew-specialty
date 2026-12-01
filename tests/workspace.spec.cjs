@@ -1,14 +1,25 @@
 const{test,expect}=require('@playwright/test');
 async function open(page){await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await page.route('https://api.openai.com/**',r=>r.abort());await page.route('https://api.anthropic.com/**',r=>r.abort());await page.goto('/',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>currentPage==='home'&&typeof BrewWorkspace!=='undefined');}
 test('back button and browser back return to the correct section, without losing filters',async({page})=>{
- await open(page);await page.locator('#nav [data-p="brews"]').tap();await page.evaluate(()=>setFilter('v60'));await page.locator('#all-list [data-ws="brew"]').first().tap();await expect(page.locator('#page-detail')).toBeVisible();await expect(page.locator('#nav [data-p="brews"]')).toHaveClass(/on/);await page.locator('#detail-body .detail-top button').tap();await expect(page.locator('#page-brews')).toBeVisible();expect(await page.evaluate(()=>filterMethod)).toBe('v60');await page.locator('#nav [data-p="brews"]').tap();await page.locator('[data-ws="brews-kant"][data-value="ideas"]:visible').tap();await page.goBack();await expect(page.locator('#page-brews')).toBeVisible();await page.locator('#nav [data-p="learn"]').tap();await page.evaluate(()=>go('cupping'));await expect(page.locator('#nav [data-p="learn"]')).toHaveClass(/on/);
+ await open(page);await page.locator('#nav [data-p="brews"]').tap();await page.evaluate(()=>setFilter('v60'));await page.locator('#all-list [data-ws="brew"]').first().tap();await expect(page.locator('#page-detail')).toBeVisible();await expect(page.locator('#nav [data-p="brews"]')).toHaveClass(/on/);await page.locator('#detail-body .detail-top button').first().tap();await expect(page.locator('#page-brews')).toBeVisible();expect(await page.evaluate(()=>filterMethod)).toBe('v60');await page.locator('#nav [data-p="learn"]').tap();await page.goBack();await expect(page.locator('#page-brews')).toBeVisible();await page.locator('#nav [data-p="learn"]').tap();await page.evaluate(()=>go('cupping'));await expect(page.locator('#nav [data-p="learn"]')).toHaveClass(/on/);
 });
 test('old bean stock and old espresso attempts survive migration independently',async({page})=>{
  await page.addInitScript(()=>{if(!localStorage.getItem('auditLegacy')){localStorage.setItem('auditLegacy','1');localStorage.setItem('scc_state',JSON.stringify({methods:[{id:'espresso',name:'espresso',family:'espresso',on:true}],beans:[{id:'oldbean',name:'Oude lege zak',inStock:false}],brews:[{id:'attempt1',method:'espresso',beanId:'oldbean',dialIn:true,ts:1,dose:18,yield:36},{id:'attempt2',method:'espresso',beanId:'oldbean',dialIn:true,ts:2,dose:18,yield:37}],gear:[]}));}});
  await open(page);expect(await page.evaluate(()=>state.brews.length)).toBe(2);await page.locator('#nav [data-p="brews"]').tap();await expect(page.locator('#all-list [data-ws="brew"]')).toHaveCount(2);await page.locator('#nav [data-p="beans"]').tap();await page.locator('[data-ws="shelf"][data-value="empty"]').tap();await expect(page.locator('#beans-list')).toContainText('Oude lege zak');
 });
-test('one recipe library supports espresso and filter; saving a recipe does not create a brew',async({page})=>{
- await open(page);await page.locator('#nav [data-p="brews"]').tap();await page.locator('[data-ws="brews-kant"][data-value="ideas"]:visible').tap();await page.locator('[data-ws="family"][data-value="espresso"]').tap();await page.locator('#ws-recipe-list [data-ws="edit-recipe"]').first().tap();await expect(page.locator('#rec-water-lbl')).toContainText('yield');await page.locator('#rec-naam').fill('Mijn espresso');await page.locator('#page-recipe button[onclick="saveRecipe()"]').tap();await expect(page.locator('#page-recipes')).toBeVisible();expect(await page.evaluate(()=>state.recipes.some(r=>r.naam==='Mijn espresso'&&r.mid==='espresso'))).toBeTruthy();const count=await page.evaluate(()=>state.brews.length);await page.locator('[data-ws="family"][data-value="filter"]').tap();await expect(page.locator('#ws-recipe-list')).not.toContainText('Mijn espresso');await page.locator('#ws-recipe-list [data-ws="start-recipe"]').first().tap();await expect(page.locator('#page-form')).toBeVisible();expect(await page.evaluate(()=>state.brews.length)).toBe(count);
+test('a saved recipe is available as the method default without creating a brew',async({page})=>{
+ await open(page);
+ const count=await page.evaluate(()=>state.brews.length);
+ await page.evaluate(()=>openRecipe(null,'espresso'));
+ await expect(page.locator('#rec-water-lbl')).toContainText('yield');
+ await page.locator('#rec-naam').fill('Mijn espresso');
+ await page.locator('#page-recipe button[onclick="saveRecipe()"]').tap();
+ await expect(page.locator('#page-home')).toBeVisible();
+ expect(await page.evaluate(()=>state.recipes.some(r=>r.naam==='Mijn espresso'&&r.mid==='espresso'))).toBeTruthy();
+ await page.evaluate(()=>beginBrew('espresso',state.beans[0].id));
+ await expect(page.locator('#page-dialin')).toBeVisible();
+ expect(await page.evaluate(()=>recipeById(state.lastRecipe.espresso).naam)).toBe('Mijn espresso');
+ expect(await page.evaluate(()=>state.brews.length)).toBe(count);
 });
 test('new dial-in measurements append history and capture their recipe without paid AI calls',async({page})=>{
  await open(page);const result=await page.evaluate(async()=>{state.brews=[];const bean={id:'espbean',name:'Espresso test',methods:['espresso'],inStock:true};state.beans.push(bean);formBean=bean.id;openDialIn('espresso');setVal('di-dose',18);setVal('di-yield',36);setVal('di-time','0:28');setVal('di-grind','3');await saveDialInBrew(true);setVal('di-time','0:30');await saveDialInBrew(true);bean.inStock=false;go('brews');return{count:state.brews.length,unique:new Set(state.brews.map(x=>x.id)).size,names:state.brews.map(b=>b.beanSnapshot?.name)};});expect(result).toEqual({count:2,unique:2,names:['Espresso test','Espresso test']});await expect(page.locator('#all-list [data-ws="brew"]')).toHaveCount(2);
@@ -18,7 +29,14 @@ test('AI gets scoped database context and only saves a validated proposal after 
  await page.locator('#ws-ai-question').fill('Maak een zoet recept');await page.locator('#ws-ai-send').tap();await expect(page.locator('#ws-ai-recipe')).toContainText('AI espresso');expect(await page.evaluate(()=>state.recipes.length)).toBe(0);const context=await page.evaluate(()=>JSON.stringify(window.auditBody));expect(context).toContain('recentBrews');expect(context).not.toContain('sk-synthetic');expect(context).not.toContain('data:image/');await page.locator('[data-ws="save-proposal"]').tap();expect(await page.evaluate(()=>state.recipes.length)).toBe(1);expect(await page.evaluate(()=>localStorage.getItem('scc_ai_key_openai'))).toBeNull();
 });
 test('moka and pads have their own recipes and do not open espresso dial-in',async({page})=>{
- await open(page);expect(await page.evaluate(()=>methodFamily('perculator'))).toBe('filter');expect(await page.evaluate(()=>methodFamily('senseo'))).toBe('filter');await page.locator('#nav [data-p="brews"]').tap();await page.locator('[data-ws="brews-kant"][data-value="ideas"]:visible').tap();await page.locator('#ws-recipe-method').selectOption('perculator');await expect(page.locator('#ws-recipe-list')).toContainText('Mokka pot');await page.locator('#ws-recipe-list [data-ws="start-recipe"]').first().tap();await expect(page.locator('#page-form')).toBeVisible();await expect(page.locator('#pc-stack')).not.toBeVisible();
+ await open(page);
+ for(const [method,title] of [['perculator','Mokka pot'],['senseo','Koffiepad']]){
+  expect(await page.evaluate(id=>methodFamily(id),method)).toBe('filter');
+  await page.evaluate(id=>beginBrew(id,state.beans[0].id),method);
+  await expect(page.locator('#page-form')).toBeVisible();
+  await expect(page.locator('#pc-stack')).not.toBeVisible();
+  await expect(page.locator('#compact-recipe')).toContainText(title);
+ }
 });
 test('a user can enable AI and enter their own key using real mobile taps',async({page})=>{
  await open(page);await page.locator('#nav [data-p="profile"]').tap();await page.locator('#ai-card .adv-head').tap();await page.locator('#ai-toggle').tap();await expect(page.locator('#ai-toggle')).toHaveAttribute('aria-pressed','true');await page.locator('#ai-key').tap();await expect(page.locator('#ai-key')).toBeFocused();await page.locator('#ai-key').fill('synthetic-own-provider-key');await page.locator('#ai-card .set-t').tap();expect(await page.evaluate(()=>getKey())).toBe('synthetic-own-provider-key');expect(await page.evaluate(()=>localStorage.getItem(aiSleutelNaam()))).toBeNull();
@@ -330,4 +348,56 @@ test('a new bean uses a comparable roast, process and variety as a starting refe
   return grindStart(bean,'v60');
  });
  expect(result).toMatchObject({stand:'22',bron:'zelfde soort'});
+});
+
+test('correcting a measured grind keeps the brew ID and brewing again records a linked attempt',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  const bean=state.beans[0];
+  state.brews=[{id:'filter-original',beanId:bean.id,method:'v60',title:'V60 reference',dose:15,yield:250,time:'2:45',
+    ratio:16.7,grind:'24',grindMeasured:true,grindTarget:'23',score:8,notes:'reference',ts:Date.now()-4000}];
+ });
+ await page.locator('#nav [data-p="brews"]').tap();
+ await page.locator('#all-list [data-id="filter-original"]').tap();
+ await page.locator('#page-detail').getByRole('button',{name:'Edit',exact:true}).tap();
+ await page.locator('#f-grind-used').fill('25');
+ await page.getByRole('button',{name:'save correction'}).tap();
+ await expect(page.locator('#page-detail')).toBeVisible();
+ await expect(page.locator('#page-detail')).toContainText('25');
+ expect(await page.evaluate(()=>state.brews.map(({id,grind,grindTarget})=>({id,grind,grindTarget}))))
+  .toEqual([{id:'filter-original',grind:'25',grindTarget:'23'}]);
+ await page.locator('#page-detail').getByRole('button',{name:'Brew again'}).tap();
+ await expect(page.locator('#f-grind')).toHaveValue('25');
+ await expect(page.locator('#f-grind-used')).toHaveValue('');
+ await page.evaluate(()=>{pcOpen.log=true;renderCards();});
+ await page.locator('#f-grind-used').fill('26');
+ await page.locator('#f-save').tap();
+ expect(await page.evaluate(()=>state.brews.map(({id,grind,previousBrewId})=>({id,grind,previousBrewId}))))
+  .toEqual([{id:'filter-original',grind:'25',previousBrewId:undefined},
+   {id:expect.not.stringMatching('filter-original'),grind:'26',previousBrewId:'filter-original'}]);
+ const stored=await page.evaluate(async()=>{await saveQueue;return (await idbGet(IDB_KEY)).brews;});
+ expect(stored).toHaveLength(2);
+ expect(stored.at(-1)).toMatchObject({previousBrewId:'filter-original',grind:'26'});
+ await page.locator('#all-list [data-ws="brew"]').first().tap();
+ await expect(page.getByRole('button',{name:'Previous brew · 25'})).toBeVisible();
+});
+
+test('correcting an espresso attempt keeps its shot and updates the matching journey measurement',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{
+  const bean=state.beans[0], ts=Date.now()-1000;
+  state.brews=[{id:'espresso-original',beanId:bean.id,method:'espresso',dialIn:true,score:0,grind:'3',
+    dose:18,yield:36,time:'0:29',shot:{full:29},ts}];
+  state.dialLog={[bean.id+'|espresso']:[{ts,g:'3',d:18,y:36,t:'0:29'}]};
+ });
+ await page.locator('#nav [data-p="brews"]').tap();
+ await page.locator('#all-list [data-id="espresso-original"]').tap();
+ await page.getByRole('button',{name:'Edit',exact:true}).tap();
+ await page.locator('#f-grind-used').fill('4');
+ await page.getByRole('button',{name:'save correction'}).tap();
+ await expect(page.locator('#page-detail')).toBeVisible();
+ const corrected=await page.evaluate(()=>({record:state.brews[0],log:Object.values(state.dialLog)[0]}));
+ expect(corrected.record).toMatchObject({id:'espresso-original',dialIn:true,score:0,grind:'4',shot:{full:29}});
+ expect(corrected.log).toHaveLength(1);
+ expect(corrected.log[0].g).toBe('4');
 });

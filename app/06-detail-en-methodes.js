@@ -51,9 +51,14 @@ function openDetail(id){
         <div class="stat"><div class="k">grind used</div><div class="v hand">${malingVal}</div></div>${grindPlan}
         <div class="stat"><div class="k">temp</div><div class="v hand">${b.temp?esc(b.temp)+'°C':'—'}</div></div>
       </div>`;
+  const previous=state.brews.find(row=>row.id===b.previousBrewId);
   document.getElementById('detail-body').innerHTML=`
     <div class="detail-top"><button onclick="goBack('brews')">‹</button>
-      <div class="h hand">${esc((b.title&&b.title.trim())?b.title:m.name)}</div><div class="edit hand" onclick="openEdit(state.brews.find(x=>x.id==='${id}'))">edit</div></div>
+      <div class="h hand">${esc((b.title&&b.title.trim())?b.title:m.name)}</div><button class="edit hand" type="button" onclick="openEdit(state.brews.find(x=>x.id==='${id}'))">Edit</button></div>
+    <div class="detail-actions sketch soft">
+      <button class="act primary hand" onclick="brewAgain('${id}')">Brew again</button>
+      ${previous?`<button class="act" data-ws="brew" data-id="${esc(previous.id)}">Previous brew${previous.grind&&previous.grindMeasured!==false?' · '+esc(previous.grind):''}</button>`:''}
+    </div>
     ${subParts.length?'<div class="subtitle" style="text-align:center;margin:-8px 0 4px">'+subParts.join(' · ')+'</div>':''}
     <div class="hero-img"><span class="doodle steam" style="top:0;left:50%;">∿ ∿ ∿</span>${iconHTML(m,210)}</div>
     <div class="stat-card sketch" style="background:var(${m.tint});">${grid}</div>
@@ -71,7 +76,6 @@ function openDetail(id){
     ${typeof BrewWorkspace!=='undefined'?BrewWorkspace.historyRecipeHTML(b):(b.guide?customGuideHTML(b.guide):'')}
     <div class="detail-actions sketch soft">
       <button class="act" onclick="delBrew('${id}')"><span class="ic">${ICO.del}</span>delete</button>
-      <button class="act primary hand" onclick="brewAgain('${id}')">brew again</button>
       <button class="act" onclick="deelOpen('brew','${id}')"><span class="ic">${ICO.send}</span>share</button>
       <button class="act" onclick="shareBrew('${id}')"><span class="ic">${ICO.chat}</span>text</button>
       ${featOn('sharecards')?`<button class="act" onclick="shareCard('${id}')"><span class="ic"><svg viewBox="0 0 24 24" class="acic"><path d="M4.3 6.2 Q12 5.8 19.8 6.5 M19.5 6.1 Q20.1 12 19.6 17.9 M19.8 17.6 Q12 18.2 4.2 17.6 M4.5 17.9 Q3.8 12 4.4 6"/><path d="M6.8 10 Q9.5 9.6 12.2 10.2 M6.8 13.5 Q10 13.1 13.2 13.7" opacity="0.6"/><path d="M18 11 Q18.5 12.4 17 13 Q15.5 12.8 15.6 11.3 Q16.1 10.2 17.5 10.5" opacity="0.7"/></svg></span>card</button>`:''}
