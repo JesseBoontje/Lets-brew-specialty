@@ -1,6 +1,6 @@
 # Lets Brew GitHub-overdracht
 
-Bijgewerkt op 30 november 2026.
+Bijgewerkt op 1 december 2026.
 
 ## Startpunt
 
@@ -10,13 +10,13 @@ Deze overdracht hoort bij de synchronisatie van de live Lets Brew-app naar
 | Onderdeel | Versie |
 | --- | --- |
 | GitHub-basis vóór deze synchronisatie | `4c80bdf6bfc370b6842e3a0d2057e4ff552ebb6e` |
-| Commit met de live code | `4be22ab5e6d7f34821919b0e090909491c6be8a9` |
-| Git-tree van de live code | `11cc90603412ffcb94384cb5dba031ab98a1577d` |
-| Cloudflare Worker `lets-brew-specialty` | versie 55 · `a544ce54-227e-4c67-bd06-74c7a70b9d9f` |
-| Serviceworkercache | `scc-v147` |
+| Commit met de live code | `22cb14eaf9befb8d968cfaf030ab4710094e24e1` |
+| Git-tree van de live code | `1abfd3821bb2751cbb319b4e7c522ce60ed44018` |
+| Cloudflare Worker `lets-brew-specialty` | versie 57 · `328ec86c-514d-4d25-a3ac-5fae3c7f710c` |
+| Serviceworkercache | `scc-v148` |
 
-De synchronisatiebranch `sync/lets-brew-live-v147` bevat de 21 oorspronkelijke
-commits vanaf de GitHub-basis, gevolgd door deze overdracht en de
+De synchronisatiebranch `sync/lets-brew-live-v147` bevat de 22 appcommits vanaf de
+GitHub-basis, deze overdracht en de
 [MCP-opdracht voor Claude](lets-brew-mcp-opdracht-voor-claude.md). Het doel is
 de bestaande [live app](https://letsbrew.djez.app/) met een reviewbare pull
 request in GitHub vast te leggen.
@@ -37,6 +37,9 @@ request in GitHub vast te leggen.
   smaakwiel en een route om eerdere resultaten op naam te bewaren.
 - Back en terugvegen delen de navigatiegeschiedenis. Concepten voor een
   boon en cupping kunnen lokaal worden hervat.
+- Brews opent direct het logboek My brews. Met Edit corrigeer je dezelfde
+  zetbeurt. Brew again bewaart een aparte vervolgzetbeurt met een link naar
+  de vorige, zodat beide maalstanden en resultaten vergelijkbaar blijven.
 - De foutafhandeling voor Anthropic en ElevenLabs is bijgewerkt en live
   spreken is verwijderd.
 - De accountinterface bevat e-mail, Google, Apple en passkeys. De migratie
@@ -57,7 +60,4 @@ request in GitHub vast te leggen.
    bewaar de exacte Git-commits en werk de overdracht bij zodat de volgende
    sessie het verschil kan terugvinden.
 
-De live release is eerder gecontroleerd met 61 Node-tests en 34 tests in
-mobiele Chromium. De methodekeuze en recepthandoff zijn met gesimuleerde
-AI-antwoorden getest. Voor deze synchronisatie is geen Cloudflare-deploy
-nodig.
+De build, 61 Node-tests en 47 tests in mobiele Chromium slaagden. Twee bestaande tests voor de exacte teksten van AI- en stemfouten vallen buiten deze wijziging. De app is al uitgerold naar Cloudflare.
