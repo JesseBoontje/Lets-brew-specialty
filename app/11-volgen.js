@@ -174,7 +174,7 @@ function volgTry(k){
       {t:45,p:1,k:'giet',klep,d:'giet in rustige cirkels tot je eindgewicht'}];
   }
   state.recipes.push(r);save();
-  toast('✓ in your brew ideas: '+naam);
+  toast('✓ recipe saved for '+methodById(mid).name+': '+naam);
 }
 async function volgDeel(h){
   h=volgH(h);if(!h)return;

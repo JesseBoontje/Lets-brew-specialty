@@ -118,29 +118,15 @@ test('no "what is new" sheet, and nothing shows through or under the tab bar',as
  expect(vrij).toBeGreaterThanOrEqual(0);
 });
 
-test('Home: no intro line, "new brew" and "brew ideas" side by side, brew ideas opens Brews → brew ideas',async({page})=>{
+test('Home keeps New Brew and the Coffee Coach without a Brew ideas shortcut',async({page})=>{
  await open(page);
- await page.setViewportSize({width:390,height:844});
- await expect(page.locator('#page-home')).not.toContainText('Choose a recipe');
- await expect(page.locator('#page-home .ws-note')).toHaveCount(0);
- const nb=page.locator('#page-home [data-ws="new-brew"]'),bi=page.locator('#page-home [data-ws="library"]');
- await expect(nb).toHaveText('new brew');
- await expect(nb.locator('svg.navic')).toHaveAttribute('aria-hidden','true');
- expect(await nb.locator('svg.navic').innerHTML()).toBe(await page.locator('#nav [data-p="brews"] svg').innerHTML());
- await expect(bi).toHaveText('brew ideas');
- const [x,y]=await Promise.all([nb.boundingBox(),bi.boundingBox()]);
- expect(Math.abs(x.y-y.y)).toBeLessThan(1);expect(Math.abs(x.height-y.height)).toBeLessThan(1);expect(Math.abs(x.width-y.width)).toBeLessThan(2);
- const st=await page.evaluate(()=>[...document.querySelectorAll('#page-home [data-ws="new-brew"],#page-home [data-ws="library"]')].map(b=>{const c=getComputedStyle(b);return [c.fontSize,c.fontFamily,c.backgroundColor,c.borderRadius,c.paddingTop].join('|');}));
- expect(st[0]).toBe(st[1]);
- await bi.click();
- await expect(page.locator('#page-recipes')).toBeVisible();
- await expect(page.locator('#page-recipes [data-ws="brews-kant"][data-value="ideas"]')).toHaveClass(/selected/);
- await expect(page.locator('#nav [data-p="brews"]')).toHaveClass(/on/);
- // terug naar Brews via de tab houdt brew ideas vast
- await page.evaluate(()=>go('home'));await page.locator('#nav [data-p="brews"]').click();
- await expect(page.locator('#page-recipes')).toBeVisible();
+ const actions=page.locator('#page-home .home-acties');
+ await expect(actions.locator('[data-ws="new-brew"]')).toHaveText('new brew');
+ await expect(actions.locator('[data-ws="coach"]')).toContainText('Coffee coach');
+ await expect(actions.locator('[data-ws="library"]')).toHaveCount(0);
+ await page.locator('#nav [data-p="brews"]').tap();
+ await expect(page.locator('#page-brews h1')).toHaveText('My brews');
 });
-
 test('Home opens New Bean beside Coffee coach, and the choice rows scroll sideways only',async({page})=>{
  await open(page);
  await page.setViewportSize({width:320,height:700});
@@ -207,7 +193,7 @@ test('names and labels: brew ideas wording, English pick buttons that stay still
  expect(alles).not.toMatch(/hoffmann|kasuya|\brao\b|\btay\b|wipvasutt/i);
  await page.evaluate(()=>beginBrew('aeropress'));
  if(!(await page.locator('#pc-pick').isVisible()))await page.locator('#pcard-recipe .pc-head').tap();
- await expect(page.locator('#pcard-recipe .pc-n')).toHaveText('brew idea');
+ await expect(page.locator('#pcard-recipe .pc-n')).toHaveText('recipe');
  await expect(page.locator('#pc-pick .lp')).toHaveText(['standard','inverted']);
  await expect(page.locator('#pc-pick')).not.toContainText('Hoffmann');
  // stilstaand: een nieuwe render houdt dezelfde knoppen (en dus dezelfde getekende randen)

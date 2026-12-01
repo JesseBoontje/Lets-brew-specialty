@@ -275,6 +275,7 @@ async function useBrewProposal(kind,recipe){
     finally{brewPlanSession.busy=false;}
     if(!saved)return;
     beginBrew(mid,bean,true);
+    formPreviousBrewId=saved.id;
     setVal(mode+'-brew-goal',goal);
   }
   applyBrewPlan(mode,recipe);
