@@ -25,10 +25,10 @@ function openDetail(id){
   const plannedGrind=b.grindTarget||b.target?.grind||'';
   const malingVal=usedGrind?esc(usedGrind):'—';
   const grindPlan=plannedGrind&&plannedGrind!==usedGrind?'<div class="stat"><div class="k">planned grind</div><div class="v hand">'+esc(plannedGrind)+'</div></div>':'';
-  const beanName=(b.beans&&b.beans.trim())?b.beans.trim():(bean?bean.name:'');
+  const title=brewDisplayName(b,m);
+  const beanName=brewBoonNaam(b);
   const scoreTxt=(+b.score).toFixed(1);
-  // ondertitel: bij eigen titel de methode + boon, anders (methode staat al als titel) alleen de boon
-  const subParts=[];if(b.title&&b.title.trim())subParts.push(esc(m.name));if(beanName)subParts.push(esc(beanName));
+  const subtitle=[m.name,beanName].filter((name,i)=>name&&name!==title&&!(i===1&&name===m.name)).join(' · ');
   const bloomTxt=b.bloom?[b.bloom.g?b.bloom.g+' g':'',b.bloom.s?b.bloom.s+' s':''].filter(Boolean).join(' · '):'';
   // filter-raster bevat bloom en zet score+ratio klein bovenaan; espresso houdt score in het raster
   const grid = fam==='filter' ? `
@@ -53,15 +53,20 @@ function openDetail(id){
       </div>`;
   const previous=state.brews.find(row=>row.id===b.previousBrewId);
   document.getElementById('detail-body').innerHTML=`
-    <div class="detail-top"><button onclick="goBack('brews')">‹</button>
-      <div class="h hand">${esc((b.title&&b.title.trim())?b.title:m.name)}</div><button class="edit hand" type="button" onclick="openEdit(state.brews.find(x=>x.id==='${id}'))">Edit</button></div>
-    <div class="detail-actions sketch soft">
-      <button class="act primary hand" onclick="brewAgain('${id}')">Brew again</button>
-      ${previous?`<button class="act" data-ws="brew" data-id="${esc(previous.id)}">Previous brew${previous.grind&&previous.grindMeasured!==false?' · '+esc(previous.grind):''}</button>`:''}
+    <div class="detail-top brew-detail-top">
+      <button type="button" aria-label="Back" onclick="goBack('brews')">‹</button>
+      <div class="brew-detail-heading">
+        <h1 class="h hand">${esc(title)}</h1>
+        ${subtitle?`<p class="brew-detail-meta">${esc(subtitle)}</p>`:''}
+      </div>
+      <button class="edit hand" type="button" onclick="openEdit(state.brews.find(x=>x.id===currentDetail))">Edit</button>
     </div>
-    ${subParts.length?'<div class="subtitle" style="text-align:center;margin:-8px 0 4px">'+subParts.join(' · ')+'</div>':''}
+    <div class="brew-repeat-actions">
+      <button type="button" class="save-btn" onclick="brewAgain(currentDetail)">Brew again</button>
+      ${previous?`<button type="button" class="ws-button" data-ws="brew" data-id="${esc(previous.id)}">Previous brew${previous.grind&&previous.grindMeasured!==false?' · '+esc(previous.grind):''}</button>`:''}
+    </div>
     <div class="hero-img"><span class="doodle steam" style="top:0;left:50%;">∿ ∿ ∿</span>${iconHTML(m,210)}</div>
-    <div class="stat-card sketch" style="background:var(${m.tint});">${grid}</div>
+    <div class="stat-card sketch" style="background:var(${brewMethodTint(m)});">${grid}</div>
     ${(fam==='espresso'&&b.target&&fmtShot(b.target))?'<div class="notes-card sketch soft"><div class="k">target (dial-in)</div><div class="v">'+esc(fmtShot(b.target))+'</div></div>':''}
     ${(fam==='espresso'&&b.shot&&typeof b.shot==='object')?'<div class="notes-card sketch soft"><div class="k">shot clock</div><div class="v">'+esc(shotFasen(b.shot))+'</div></div>':''}
     ${advice?'<div class="notes-card sketch soft"><div class="k">grind tip'+(fam==='espresso'?'':' — gear-aware')+'</div><div class="v">next time: grind '+esc(advice.grind)+(advice.reason?' <span style="color:var(--ink-soft)">— '+esc(advice.reason)+'</span>':'')+'</div></div>':''}

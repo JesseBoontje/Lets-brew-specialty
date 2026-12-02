@@ -401,3 +401,43 @@ test('correcting an espresso attempt keeps its shot and updates the matching jou
  expect(corrected.log).toHaveLength(1);
  expect(corrected.log[0].g).toBe('4');
 });
+
+test('My brews cards use the method drawing and tint and the detail actions fit on mobile',async({page})=>{
+ await open(page);
+ await page.setViewportSize({width:320,height:680});
+ await page.evaluate(()=>{
+  const bean=state.beans[0];
+  state.brews=[
+   {id:'aeropress-art',beanId:bean.id,beans:'El Vergel Gesha washed',method:'aeropress',dose:15,yield:225,time:'2:10',ts:Date.now()},
+   {id:'v60-art',beanId:bean.id,beans:'Ethiopia Guji',method:'v60',dose:18,yield:300,time:'3:42',ts:Date.now()-4000},
+  ];
+ });
+ await page.locator('#nav [data-p="brews"]').tap();
+ const aero=page.locator('[data-id="aeropress-art"]');
+ const v60=page.locator('[data-id="v60-art"]');
+ await expect(aero.locator('img')).toHaveAttribute('src','m-aeropress.png');
+ await expect(v60.locator('img')).toHaveAttribute('src','m-v60.png');
+ for(const [card,tint] of [[aero,'--aeropress'],[v60,'--v60']]){
+  const expected=await page.evaluate(token=>{
+   const element=document.createElement('span');
+   element.style.backgroundColor='var('+token+')';
+   document.body.append(element);
+   const color=getComputedStyle(element).backgroundColor;
+   element.remove();
+   return color;
+  },tint);
+  await expect(card).toHaveCSS('background-color',expected);
+ }
+ await aero.tap();
+ const detail=page.locator('#page-detail');
+ await expect(detail.getByRole('heading',{name:'El Vergel Gesha washed'})).toBeVisible();
+ await expect(detail.locator('.brew-detail-meta')).toHaveText('aeropress');
+ const repeat=detail.getByRole('button',{name:'Brew again'});
+ const titleBox=await detail.locator('.brew-detail-top').boundingBox();
+ const repeatBox=await repeat.boundingBox();
+ expect(repeatBox.y).toBeGreaterThan(titleBox.y+titleBox.height);
+ expect(repeatBox.width).toBeGreaterThan(220);
+ expect(await detail.locator('.screen').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+ await repeat.tap();
+ await expect(page.locator('#page-form')).toBeVisible();
+});
