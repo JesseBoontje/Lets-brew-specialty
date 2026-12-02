@@ -568,3 +568,11 @@ Akkoord Jesse op opzet docs/opzet-instellingen.html (https://claude.ai/artifact/
 - 26-11 Jesse: 'alles bouwen', splash samen 2 s met doortikken, splash-tekening opnieuw volgens de skill.
   Gedaan: docs/tekeningen/splash-teken.py tekent de schone svg's (kop uit splash-1, kan rechtop uit splash-2, kan schenkt uit splash-3,
   per scherm geplaatst); overtrek 5/2.2/1.6 (7/3.6/3 was op 900 px veel losser dan Jesse's V60); tekst = originele letterpixels.
+
+## 2-12 (sessie Let's Brew Cast): Lets Brew voice = OpenAI Ash, LIVE
+- ElevenLabs gratis wordt vanaf een server geblokkeerd (detected_unusual_activity). Jesse koos
+  "Ash voor beide Let's Brew apps"; OPENAI_API_KEY staat in de Worker (Production).
+- PR #29 squash-merged (main 67d4ec9), Worker lets-brew-specialty (1aaa91af) bijgewerkt 09:26 UTC.
+  Alleen site-worker.mjs: Lets Brew voice via OpenAI gpt-4o-mini-tts stem ash; eigen
+  ElevenLabs-sleutel blijft ElevenLabs. Test in tests/stem-server.test.mjs (59 servertests groen).
+- Niet live getest met inloggen (geen account in deze sessie): Jesse test de coach.
