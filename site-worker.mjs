@@ -22,7 +22,10 @@ export async function realtimeSession(request,env={}){
  }catch{return json({error:'The voice service is not reachable right now.'},502);}
 }
 
-/* ElevenLabs-stem. Model uit env.ELEVENLABS_MODEL, anders EL_MODEL_STANDAARD. Twee manieren:
+/* Stem voor de coaches. Lets Brew voice (ingelogd, ai_allowed): als env.OPENAI_API_KEY er is, de
+   OpenAI-stem Ash (gpt-4o-mini-tts, zelfde stem als Let's Brew Cast); anders ElevenLabs met de
+   server-sleutel. ElevenLabs gratis werkt niet vanaf een server, vandaar OpenAI als eerste keus.
+   ElevenLabs-stem. Model uit env.ELEVENLABS_MODEL, anders EL_MODEL_STANDAARD. Twee manieren:
    - eigen sleutel: de app stuurt hem mee (Authorization); de Worker bewaart en logt hem nooit.
    - Lets Brew voice: geen sleutel mee, wel ingelogd, niet op slot en ai_allowed=1. Dan de
      sleutel van de server (env.ELEVENLABS_API_KEY) en max STEM_LIMIET zinnen per dag per
@@ -33,6 +36,10 @@ const EL_API='https://api.elevenlabs.io';
 export const EL_MODEL_STANDAARD='eleven_multilingual_v2';
 export const elModel=env=>{const m=typeof env.ELEVENLABS_MODEL==='string'?env.ELEVENLABS_MODEL.trim():'';return /^[a-z0-9_]{3,60}$/.test(m)?m:EL_MODEL_STANDAARD;};
 export const STEM_LIMIET=300;
+// OpenAI-stem voor de Lets Brew voice; het id voldoet aan STEM_ID zodat de app hem als gekozen stem kan bewaren
+const OA_API='https://api.openai.com';
+export const OPENAI_STEM={id:'OpenAIAshStem',naam:'Ash (OpenAI)',model:'gpt-4o-mini-tts',stem:'ash',
+ instructies:"Spreek vloeiend Nederlands zoals een geboren Nederlander, zonder Engels accent. Rustige, duidelijke coach die stappen bij het koffiezetten aankondigt. Spreek Engelse koffietermen uit in het Engels."};
 const STEM_ID=/^[A-Za-z0-9]{10,40}$/;
 export const stemDag=(t=Date.now())=>'stem:'+aiDag(t);
 async function leesJson(request,max){
@@ -54,15 +61,17 @@ async function stemSleutel(request,env){
  if(auth){
   const m=/^Bearer ((?:sk_)?[A-Za-z0-9]{32,128})$/.exec(auth);
   if(!m)return json({error:'That does not look like an ElevenLabs key.'},401);
-  return {key:m[1],user:null};
+  return {key:m[1],user:null,aanbieder:'elevenlabs'};
  }
  if(!env.DB)return json({error:'Paste your own ElevenLabs key in Settings, or sign in for the Lets Brew voice.',code:'no_key'},401);
  const user=await gebruiker(request,env);
  if(!user)return json({error:'Sign in for the Lets Brew voice, or use your own key.',code:'sign_in'},401);
  if(!user.ai_allowed)return json({error:'The Lets Brew voice is not on for this account.',code:'not_allowed'},403);
+ const oa=typeof env.OPENAI_API_KEY==='string'?env.OPENAI_API_KEY.trim():'';
+ if(oa)return {key:oa,user,aanbieder:'openai'};
  const key=typeof env.ELEVENLABS_API_KEY==='string'?env.ELEVENLABS_API_KEY.trim():'';
  if(!key)return json({error:'The Lets Brew voice is not set up yet. The app uses the phone voice.',code:'not_set_up'},503);
- return {key,user};
+ return {key,user,aanbieder:'elevenlabs'};
 }
 export async function stemRoute(request,env={}){
  const url=new URL(request.url),soort=url.pathname==='/api/stem/voices'?'voices':url.pathname==='/api/stem/zeg'?'zeg':null;
@@ -73,18 +82,19 @@ export async function stemRoute(request,env={}){
  let wie;
  try{wie=await stemSleutel(request,env);}catch{return json({error:'Something went wrong on the server.'},500);}
  if(wie instanceof Response)return wie;
- const {key,user}=wie;
+ const {key,user,aanbieder}=wie;
  const rem=env.STEM_LIMITER||env.RATE_LIMITER;
  if(rem){const limit=await rem.limit({key:'stem:'+(user?user.id:(request.headers.get('CF-Connecting-IP')||'unknown'))});if(!limit.success)return json({error:'Wait a moment: too many voice requests in a row.'},429);}
  let body;try{body=await leesJson(request,2048);}catch(e){return e.groot?json({error:'Request too large.'},413):json({error:'Invalid request.'},400);}
  if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Invalid request.'},400);
- const standaard=user&&typeof env.ELEVENLABS_VOICE_ID==='string'&&STEM_ID.test(env.ELEVENLABS_VOICE_ID.trim())?env.ELEVENLABS_VOICE_ID.trim():'';
+ const standaard=aanbieder==='openai'?OPENAI_STEM.id:user&&typeof env.ELEVENLABS_VOICE_ID==='string'&&STEM_ID.test(env.ELEVENLABS_VOICE_ID.trim())?env.ELEVENLABS_VOICE_ID.trim():'';
  // alleen het nummer van ElevenLabs meegeven (providerStatus), nooit hun tekst of de sleutel
  const ps=status=>({providerStatus:Number.isInteger(status)&&status>=100&&status<600?status:0});
  const fout=status=>status===401||status===403?(user?json({error:'The Lets Brew voice is not available right now. The app uses the phone voice.',...ps(status)},502):json({error:'ElevenLabs does not accept this key. Check your own key.',...ps(status)},401)):status===429?json({error:'ElevenLabs is slowing down: too many requests or no credit left.',...ps(status)},429):json({error:'ElevenLabs gave an error. The app uses the phone voice.',...ps(status)},502);
  try{
   if(soort==='voices'){
    if(Object.keys(body).length)return json({error:'Invalid request.'},400);
+   if(aanbieder==='openai')return json({voices:[{voice_id:OPENAI_STEM.id,name:OPENAI_STEM.naam,category:'openai'}],server:true,standaard:OPENAI_STEM.id});
    const r=await fetch(EL_API+'/v1/voices',{method:'GET',redirect:'error',headers:{'xi-api-key':key,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
    if(!r.ok)return fout(r.status);
    const data=await r.json();
@@ -107,7 +117,12 @@ export async function stemRoute(request,env={}){
   }
   const left=user?{'X-Stem-Left':String(Math.max(0,STEM_LIMIET-n))}:{};
   let r;
-  try{r=await fetch(EL_API+'/v1/text-to-speech/'+voice+'?output_format=mp3_44100_128',{method:'POST',redirect:'error',headers:{'xi-api-key':key,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:elModel(env)}),signal:AbortSignal.timeout(20000)});}
+  try{
+   // OpenAI: altijd Ash, ook als de app nog een oude ElevenLabs-stem meestuurt
+   r=aanbieder==='openai'
+    ?await fetch(OA_API+'/v1/audio/speech',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:OPENAI_STEM.model,voice:OPENAI_STEM.stem,input:text,instructions:OPENAI_STEM.instructies,response_format:'mp3'}),signal:AbortSignal.timeout(20000)})
+    :await fetch(EL_API+'/v1/text-to-speech/'+voice+'?output_format=mp3_44100_128',{method:'POST',redirect:'error',headers:{'xi-api-key':key,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:elModel(env)}),signal:AbortSignal.timeout(20000)});
+  }
   catch(e){if(user)await stemTerug(env,user.id,day);throw e;}
   const terug=async res=>{if(user)await stemTerug(env,user.id,day);try{await r.body?.cancel();}catch{}return res;};
   if(!r.ok)return terug(fout(r.status));
