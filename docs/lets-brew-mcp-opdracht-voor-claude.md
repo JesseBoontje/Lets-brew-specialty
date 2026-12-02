@@ -8,7 +8,7 @@ een zetvoorstel kan openen in Lets Brew.
 
 - Haal de actuele GitHub-`main` op en volg de
   [GitHub-overdracht](github-overdracht.md) om te controleren of de live code
-  erbij zit. De live versie van 1 december 2026 wijst naar commit `22cb14e`.
+  erbij zit. De live versie van 2 december 2026 wijst naar commit `fb98fe6`.
   Als `main` nog achterloopt, haal de live wijzigingen eerst in via een
   aparte pull request.
 - Maak daarna een featurebranch voor de MCP. Lees CLAUDE.md en bekijk

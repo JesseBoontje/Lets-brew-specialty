@@ -1,6 +1,6 @@
 # Lets Brew GitHub-overdracht
 
-Bijgewerkt op 1 december 2026.
+Bijgewerkt op 2 december 2026.
 
 ## Startpunt
 
@@ -10,12 +10,12 @@ Deze overdracht hoort bij de synchronisatie van de live Lets Brew-app naar
 | Onderdeel | Versie |
 | --- | --- |
 | GitHub-basis vóór deze synchronisatie | `4c80bdf6bfc370b6842e3a0d2057e4ff552ebb6e` |
-| Commit met de live code | `22cb14eaf9befb8d968cfaf030ab4710094e24e1` |
-| Git-tree van de live code | `1abfd3821bb2751cbb319b4e7c522ce60ed44018` |
-| Cloudflare Worker `lets-brew-specialty` | versie 57 · `328ec86c-514d-4d25-a3ac-5fae3c7f710c` |
-| Serviceworkercache | `scc-v148` |
+| Commit met de live code | `fb98fe6d26062f8e3536834ebbf71a6ddcdbcd6b` |
+| Git-tree van de live code | `0b4e45e418d076f4e9cbcd7ce5b3ef858e550afb` |
+| Cloudflare Worker `lets-brew-specialty` | versie 58 · `5efadc01-a4fb-48c1-8bf2-f6dcf4609321` |
+| Serviceworkercache | `scc-v149` |
 
-De synchronisatiebranch `sync/lets-brew-live-v147` bevat de 22 appcommits vanaf de
+De synchronisatiebranch `sync/lets-brew-live-v147` bevat de 23 appcommits vanaf de
 GitHub-basis, deze overdracht en de
 [MCP-opdracht voor Claude](lets-brew-mcp-opdracht-voor-claude.md). Het doel is
 de bestaande [live app](https://letsbrew.djez.app/) met een reviewbare pull
@@ -40,6 +40,8 @@ request in GitHub vast te leggen.
 - Brews opent direct het logboek My brews. Met Edit corrigeer je dezelfde
   zetbeurt. Brew again bewaart een aparte vervolgzetbeurt met een link naar
   de vorige, zodat beide maalstanden en resultaten vergelijkbaar blijven.
+  De logboekkaart heeft de tekening en kleur van de zetmethode. Op het
+  detailscherm staat Brew again onder de naam en de zetmethode.
 - De foutafhandeling voor Anthropic en ElevenLabs is bijgewerkt en live
   spreken is verwijderd.
 - De accountinterface bevat e-mail, Google, Apple en passkeys. De migratie
@@ -60,4 +62,4 @@ request in GitHub vast te leggen.
    bewaar de exacte Git-commits en werk de overdracht bij zodat de volgende
    sessie het verschil kan terugvinden.
 
-De build, 61 Node-tests en 47 tests in mobiele Chromium slaagden. Twee bestaande tests voor de exacte teksten van AI- en stemfouten vallen buiten deze wijziging. De app is al uitgerold naar Cloudflare.
+De build, 61 Node-tests en 47 tests in mobiele Chromium slaagden. Twee bestaande tests voor de exacte teksten van AI- en stemfouten vallen buiten deze wijziging. Voor de kaartweergave en de detailkop zijn daarna 25 mobiele tests uitgevoerd. De app is al uitgerold naar Cloudflare.
