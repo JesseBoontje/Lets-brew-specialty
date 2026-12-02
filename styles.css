@@ -73,6 +73,18 @@
   .detail-top button{background:none;border:none;font-size:30px;color:var(--ink);cursor:pointer;line-height:1;font-family:inherit;}
   .detail-top .h{font-size:38px;text-transform:lowercase;}
   .detail-top .edit{font-size:20px;color:var(--ink-soft);cursor:pointer;}
+  #all-list .brew-list-card{width:100%;display:flex;align-items:center;gap:12px;text-align:left;
+    background:var(--brew-card-tint);color:var(--ink);font:inherit;cursor:pointer;}
+  .brew-list-card .brew-thumb{width:clamp(38px,13vw,60px);height:60px;}
+  .brew-list-card .brew-main{display:grid;gap:4px;overflow-wrap:anywhere;}
+  .brew-list-title{font-size:clamp(22px,6.1vw,27px);line-height:1.04;}
+  .brew-detail-top{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;}
+  .brew-detail-top button{min-height:44px;}
+  .brew-detail-heading{text-align:center;overflow-wrap:anywhere;}
+  .brew-detail-top .h{font-size:clamp(27px,8vw,36px);line-height:1.04;text-transform:none;}
+  .brew-detail-meta{color:var(--ink-soft);font-size:17px;margin-top:5px;line-height:1.25;}
+  .brew-repeat-actions{display:grid;gap:8px;margin:12px 0 8px;}
+  .brew-repeat-actions .save-btn{margin:0;padding:9px 16px;min-height:48px;line-height:1.1;}
   .hero-img{height:230px;display:flex;align-items:center;justify-content:center;margin:2px 0 10px;position:relative;}
   .hero-img img{max-height:100%;max-width:100%;mix-blend-mode:multiply;}
   .hero-img .glyph{font-size:90px;}

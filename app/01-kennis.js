@@ -517,6 +517,10 @@ function recipeSteps(r,dose,hendels,ratio,waterDecimal=false){
   return st.map(x=>Object.assign({},x,{g:x.p?grams(water*x.p):0, water}));
 }
 const TINTS=['--espresso','--aeropress','--v60','--chemex','--perculator'];
+function brewMethodTint(method){
+  const tint=method?.tint||DEFAULT_METHODS.find(item=>item.id===method?.id)?.tint;
+  return TINTS.includes(tint)?tint:'--card';
+}
 // ingebouwde tekeningen om uit te kiezen per methode-soort
 const IMG_LIBRARY={
   espresso:[
