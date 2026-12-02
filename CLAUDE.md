@@ -18,7 +18,9 @@ werk/overdracht.md.
     11-instellingen indeling van Settings: grote kaart, functies per onderwerp)
   - 12 hulpfuncties en het starten van de app (moet als laatste)
 - `security.js`, `brew-model.js`, `brew-workspace.js`, `brew-voice.js` losse modules.
-  `brew-stem.js` stem voor de coaches (ElevenLabs met eigen sleutel, anders telefoonstem).
+  `brew-stem.js` stem voor de coaches: Lets Brew voice via de Worker (OpenAI-stem Ash als
+  `OPENAI_API_KEY` er is, anders ElevenLabs met de server-sleutel), of ElevenLabs met eigen sleutel;
+  anders telefoonstem.
 - `site-worker.mjs` Cloudflare Worker (assets + spraak-API + /api/stem/ voor ElevenLabs; account in
   `account-worker.mjs`, volgen/feed/foto's in `social-worker.mjs`, beheer en /api/ai in `ai-worker.mjs`),
   `worker/` push-worker (niet actief).

@@ -2,7 +2,7 @@
 // Nep-D1 op node:sqlite en een nep-fetch in plaats van ElevenLabs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stemRoute,STEM_LIMIET,stemDag} from '../site-worker.mjs';
+import {stemRoute,STEM_LIMIET,stemDag,OPENAI_STEM} from '../site-worker.mjs';
 import {nepD1} from './nep-d1.mjs';
 const origin='https://letsbrew.djez.app';
 const KEY='sk_'+'a1'.repeat(24),SERVER_KEY='sk_'+'b2'.repeat(24);
@@ -83,3 +83,28 @@ test('eigen sleutel blijft werken, ook ingelogd: dan telt er niets',async()=>{
  assert.equal(r.status,200);assert.equal(calls[0].opt.headers['xi-api-key'],KEY);assert.equal(r.headers.get('X-Stem-Left'),null);
  assert.equal(telling(env,ok.id),0);
 });
+test('Lets Brew voice met OPENAI_API_KEY: Ash via OpenAI, ook met een oude ElevenLabs-stem, telt per zin',async()=>{
+ const OA='sk-proj-'+'c3'.repeat(20);
+ const env={DB:nepD1(),ELEVENLABS_API_KEY:SERVER_KEY,OPENAI_API_KEY:OA};
+ const ok=await account(env,'dirk');
+ calls.length=0;
+ const r=await met(geluid,()=>stemRoute(lbReq('/api/stem/zeg',{text:'Nu gieten.',voice_id:VOICE},ok),env));
+ assert.equal(r.status,200);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].url,'https://api.openai.com/v1/audio/speech');
+ assert.equal(calls[0].opt.headers.Authorization,'Bearer '+OA);
+ const b=JSON.parse(calls[0].opt.body);
+ assert.equal(b.voice,'ash');assert.equal(b.model,'gpt-4o-mini-tts');assert.equal(b.input,'Nu gieten.');assert.match(b.instructions,/Nederlands/);
+ assert.equal(telling(env,ok.id),1);
+ // zonder stem mee: ook Ash
+ assert.equal((await met(geluid,()=>stemRoute(lbReq('/api/stem/zeg',{text:'Klaar.'},ok),env))).status,200);
+ // de stemmenlijst noemt alleen Ash, met een id dat de app kan bewaren
+ const v=await stemRoute(lbReq('/api/stem/voices',{},ok),env);
+ assert.deepEqual(await v.json(),{voices:[{voice_id:OPENAI_STEM.id,name:'Ash (OpenAI)',category:'openai'}],server:true,standaard:OPENAI_STEM.id});
+ assert.match(OPENAI_STEM.id,/^[A-Za-z0-9]{10,40}$/);
+ // een eigen ElevenLabs-sleutel gaat nog steeds naar ElevenLabs
+ calls.length=0;
+ await met(geluid,()=>stemRoute(lbReq('/api/stem/zeg',{text:'Nu.',voice_id:VOICE},null,{Authorization:'Bearer '+KEY}),env));
+ assert.ok(calls[0].url.includes('elevenlabs'));
+});
+
