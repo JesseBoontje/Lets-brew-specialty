@@ -62,7 +62,7 @@ function renderSetGroot(){
       '<div class="rij2">'+knop('groot-aan','turn on account','setAccountAan()')+'</div>';
   }else if(!acctIngelogd()){
     h='<b class="hand">not signed in</b><span>everything stays on this phone</span>'+
-      '<div class="rij2">'+knop('groot-in','sign in with Face ID','setToon(\'acct-card\')')+'</div>';
+      '<div class="rij2">'+knop('groot-in','sign in','setToon(\'acct-card\')')+'</div>';
   }else{
     const s=state.sync,pils=[];
     const verz=(typeof volg!=='undefined'&&volgAan()&&volg.me&&Array.isArray(volg.me.requests))?volg.me.requests.length:0;

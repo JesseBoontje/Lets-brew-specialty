@@ -92,7 +92,7 @@ test('two accounts: ask, accept, feed shows the brew and photo, try fills recipe
  // try: de brew wordt een eigen recept, de boon gaat op de wishlist
  const brewKaart=reel.locator('.feed-kaart',{hasText:'Kenya Nyeri, v60'});
  await brewKaart.getByRole('button',{name:'try'}).click();
- await expect(pJ.locator('#toast')).toContainText('in your brew ideas');
+ await expect(pJ.locator('#toast')).toContainText('recipe saved for');
  const rec=await pJ.evaluate(()=>state.recipes.find(r=>r.van==='sanne/brew/sbrew'));
  expect(rec).toMatchObject({eigen:true,mid:'v60',dose:15,ratio:16.7,temp:93,tijd:'3:05'});
  expect(rec.stappen.length).toBeGreaterThan(0);
@@ -107,9 +107,7 @@ test('two accounts: ask, accept, feed shows the brew and photo, try fills recipe
  await expect(brewKaart.getByRole('button',{name:'like'})).toHaveText('1');
  expect(env.DB.db.prepare('SELECT COUNT(*) n FROM likes').get().n).toBe(1);
 
- // het recept staat bij de brew ideas (pagina recipes)
- await pJ.evaluate(()=>go('recipes'));
- await expect(pJ.locator('#ws-recipe-list')).toContainText('Kenya Nyeri · @sanne');
+ expect(await pJ.evaluate(()=>state.recipes.some(r=>r.naam==='Kenya Nyeri · @sanne'))).toBe(true);
  await pJ.locator('#nav-feed').click();
  await expect(reel.locator('.feed-kaart')).toHaveCount(2);
 
@@ -146,20 +144,17 @@ test('try on an espresso brew gives a recipe with steps; brew ideas open without
  await page.evaluate(()=>go('feed'));
  const kaart=page.locator('#feed-reel .feed-kaart',{hasText:'Brazil Cerrado'});
  await kaart.getByRole('button',{name:'try'}).click();
- await expect(page.locator('#toast')).toContainText('in your brew ideas');
+ await expect(page.locator('#toast')).toContainText('recipe saved for');
  const rec=await page.evaluate(()=>state.recipes.find(r=>r.van==='anna/brew/e1'));
  expect(rec.mid).toBe('espresso');
  expect(rec.stappen.map(x=>x.k)).toEqual(['dose','tamp','shot','stop']);
  expect(rec.stappen[3].t).toBe(30);
- await page.evaluate(()=>go('recipes'));
- await expect(page.locator('#ws-recipe-list')).toContainText('Brazil Cerrado · @anna');
- await expect(page.locator('#ws-recipe-list')).toContainText('oud zonder stappen');
+ expect(await page.evaluate(()=>state.recipes.some(r=>r.naam==='oud zonder stappen'))).toBe(true);
  // het herstel bij het starten geeft het oude recept een lege lijst
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>currentPage!=='welcome'&&typeof BrewWorkspace!=='undefined');
  expect(await page.evaluate(()=>Array.isArray(state.recipes.find(r=>r.id==='r_oud').stappen))).toBe(true);
- await page.evaluate(()=>go('recipes'));
- await expect(page.locator('#ws-recipe-list')).toContainText('Brazil Cerrado · @anna');
+ expect(await page.evaluate(()=>state.recipes.some(r=>r.naam==='Brazil Cerrado · @anna'))).toBe(true);
  // vlag uit: online weer private
  await page.evaluate(async()=>{await acctApi('/api/social/profile',{body:{visibility:'public'}});});
  expect(env.DB.db.prepare('SELECT visibility FROM users WHERE id=?').get(jesse.id).visibility).toBe('public');

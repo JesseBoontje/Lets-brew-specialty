@@ -11,8 +11,7 @@ const AP_TEKENING="<svg id=\"ap-tek\" class=\"stil\" viewBox=\"-6 0 272 344\" pr
 const AP_NAAM={bloom:'bloom',giet:'pour',swirl:'swirl',roer:'stir',wacht:'steep',keer:'flip',pers:'press',
   doorloop:'drawdown',dose:'add coffee',plunjer:'plunger in',lucht:'push out air',dop:'cap on'};
 
-/* Alleen bij een echte AeroPress: een eigen methode die "French press" heet
-   krijgt wel het AeroPress-plaatje in de kaart, maar niet deze coach.     */
+/* De grote AeroPress-coach hoort bij AeroPress en zijn aangepaste varianten. */
 function apPast(mid){
   if(typeof isAeropress!=='function'||!isAeropress(mid))return false;
   const m=methodById(mid); const naam=((m&&m.name)||'').toLowerCase();
@@ -52,14 +51,14 @@ let fase='klaar', pauzeVan='loopt';
 let t=0, speed=1, stem=false, gezegd={}, eindT=null, eindOp=null, terug=false, vorigeCur=-1, cache={};
 try{stem=localStorage.getItem('scc_gc_stem')==='1';}catch(e){}
 
-function bouw(){
-  const r=recipeById(pc.rid)||{};
+function bouw(steps=pc.steps){
+  const r=pourRecipe()||{};
   const dose=parseFloat(document.getElementById('f-dose').value)||r.dose||15;
   const temp=document.getElementById('f-temp').value||r.temp||'';
   const maling=(document.getElementById('f-grind').value||r.maling||'').trim();
-  const water=pc.steps.length?(pc.steps[pc.steps.length-1].water||0):0;
+  const water=steps.at(-1)?.water||0;
   const om=r.houding==='omgekeerd';
-  S=pc.steps.map(x=>({t:+x.t||0,k:x.k||'giet',d:x.d||'',g:x.g?Math.round(+x.g):0,actie:apActie(x)}));
+  S=steps.map(x=>({t:+x.t||0,k:x.k||'giet',d:x.d||'',g:Number(x.g)||0,actie:apActie(x)}));
   const pi=S.findIndex(s=>s.k==='pers');
   const ki=om?S.findIndex(s=>s.k==='keer'):-1;
   // water in de kamer (voor het drukken) en wat er in de kop komt (erna)
@@ -619,7 +618,7 @@ function maak(){
 }
 function openen(){
   if(!pc.steps.length)pourBuild();
-  if(!pc.steps.length){toast('no schedule yet — write a recipe first');return;}
+  if(!pourCheckSchedule(true))return;
   maak(); cache={};
   try{stem=localStorage.getItem('scc_gc_stem')==='1';}catch(e){}   // gedeeld met de andere coaches
   bouw();
@@ -636,13 +635,21 @@ function dichtKnop(){
   sluit();
 }
 function sluit(){
+  if(open&&pc.total!=null){
+    const art=document.getElementById('pc-art');
+    copyCoachDrawing($('tek'),art);art.dataset.k='coach-done';
+  }
   open=false; wakeUit();
   BrewStem.stil();
   const e=document.getElementById('apcoach'); if(e)e.hidden=true;
   document.body.classList.remove('gc-open');
   if(raf){cancelAnimationFrame(raf);raf=0;}
 }
-return {openen,sluit,isOpen:()=>open,snelheid:n=>{speed=n>1?n:1;},
+function poster(target){
+  if(!open){maak();bouw(pc.steps.length?pc.steps:[{t:0,k:'wacht',water:0}]);teken(scene(-1));}
+  copyCoachDrawing($('tek'),target);
+}
+return {openen,sluit,poster,isOpen:()=>open,snelheid:n=>{speed=n>1?n:1;},
   stand:()=>({fase,t,eindT,eindOp,cur:cur(),starts:starts.slice(),om:R&&R.om,uit:R&&R.uit,eind:R?eindVerwacht():null,
     S:S.map(x=>({t:x.t,g:x.g,k:x.k,actie:x.actie,dur:x.dur,na:!!x.na,van:x.van}))}),
   scene:tt=>scene(tt)};

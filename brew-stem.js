@@ -12,6 +12,7 @@
    Brew voice); de keuze tussen die twee onder scc_stem_bron.                  */
 globalThis.BrewStem=(()=>{
  let sleutel='';                 // alleen in het geheugen van dit tabblad
+ let spraakGeblokkeerd=false;
  let afgewezen=false;            // ElevenLabs gaf 401: niet blijven proberen
  let lbUit='';                   // Lets Brew voice kan nu niet (limit, not_set_up, ...): telefoonstem
  let audio=null,ontgrendeld=false,beurt=0,huidigeUrl='';
@@ -27,7 +28,7 @@ globalThis.BrewStem=(()=>{
  const sfx=()=>bron()==='letsbrew'?'_lb':'';
  const stemId=()=>{try{const v=localStorage.getItem('scc_el_voice'+sfx())||'';return /^[A-Za-z0-9]{10,40}$/.test(v)?v:'';}catch(e){return '';}};
  const stemNaam=()=>{try{return (localStorage.getItem('scc_el_voice'+sfx()+'_naam')||'').slice(0,60);}catch(e){return '';}};
- const actief=()=>bron()==='letsbrew'?!lbUit:(!!sleutel&&!!stemId()&&!afgewezen);
+ const actief=()=>bron()==='letsbrew'?!lbUit:(!!sleutel&&!!stemId()&&!afgewezen&&!spraakGeblokkeerd);
 
  /* ---- telefoonstem ---- */
  function kiesStem(){
@@ -70,20 +71,27 @@ globalThis.BrewStem=(()=>{
   const lb=bron()==='letsbrew',id=stemId();
   const r=await fetch('/api/stem/zeg',{method:'POST',headers:kop(),credentials:'same-origin',
    body:JSON.stringify(id||!lb?{text:tekst,voice_id:id}:{text:tekst}),signal:AbortSignal.timeout(8000)});
-  if(lb&&r.status===502&&!lbMeld){
-   // eenmalig laten zien welk nummer de stemdienst gaf (geen tekst of sleutel, alleen het nummer)
-   const b=await r.clone().json().catch(()=>null),ps=b&&Number.isInteger(b.providerStatus)?b.providerStatus:0;
-   if(ps){lbMeld=true;try{if(typeof toast==='function')toast('Lets Brew voice: the voice service said '+ps+' — using the phone voice');}catch(e){}}
+  if(!r.ok){
+   const b=await r.json().catch(()=>null);
+   const code=b?.code;
+   const ps=Number.isInteger(b?.providerStatus)?b.providerStatus:0;
+   if(code==='provider_security_block'){
+    if(lb)lbUit=code;else spraakGeblokkeerd=true;
+    if(typeof toast==='function')toast('ElevenLabs blocked speech generation for unusual activity — using the phone voice');
+   }else if(lb){
+    const blijvend=['limit','not_set_up','not_allowed','sign_in'].includes(code)||r.status===400;
+    if(blijvend&&!lbUit){
+     lbUit=code||String(r.status);
+     if(typeof toast==='function')toast(lbUit==='limit'?'today’s Lets Brew voice lines are used up — using the phone voice':'Lets Brew voice unavailable — using the phone voice');
+    }else if(r.status===502&&ps&&!lbMeld){
+     lbMeld=true;
+     if(typeof toast==='function')toast('Lets Brew voice: the voice service said '+ps+' — using the phone voice');
+    }
+   }else if(r.status===401){
+    afgewezen=true;
+    if(typeof toast==='function')toast('ElevenLabs refused your key — using the phone voice');
+   }
   }
-  if(lb&&!r.ok&&r.status!==502){
-   // blijvend uit (tot herladen of een andere keuze) alleen als het echt niet kan; een rem
-   // (429 zonder code) of een tijdelijke fout: alleen deze zin via de telefoonstem
-   const b=await r.clone().json().catch(()=>null),code=b&&typeof b.code==='string'?b.code:'';
-   const blijvend=['limit','not_set_up','not_allowed','sign_in'].includes(code)||r.status===400;
-   if(blijvend&&!lbUit){lbUit=code||String(r.status);
-    try{if(typeof toast==='function')toast(lbUit==='limit'?'today’s Lets Brew voice lines are used up — using the phone voice':'Lets Brew voice unavailable — using the phone voice');}catch(e){}}
-  }
-  if(!lb&&r.status===401){afgewezen=true;try{if(typeof toast==='function')toast('ElevenLabs refused your key — using the phone voice');}catch(e){}}
   if(!r.ok)throw Error('stem '+r.status);
   if(!/^audio\//i.test(r.headers.get('Content-Type')||''))throw Error('geen geluid');
   const blob=await r.blob();
@@ -94,7 +102,10 @@ globalThis.BrewStem=(()=>{
   const k=bron()+'|'+stemId()+'|'+tekst;
   if(cache.has(k))return cache.get(k);
   // één verzoek tegelijk: zo blijft de rem in de Worker heel
-  const p=wachtrij.catch(()=>{}).then(()=>haal(tekst));
+  const p=wachtrij.catch(()=>{}).then(()=>{
+   if(!actief())throw Error('stem niet beschikbaar');
+   return haal(tekst);
+  });
   wachtrij=p.catch(()=>{});
   p.catch(()=>{if(cache.get(k)===p)cache.delete(k);});
   cache.set(k,p);
@@ -118,7 +129,7 @@ globalThis.BrewStem=(()=>{
   // komt het geluid niet snel genoeg, dan zegt de telefoon het: een stap moet op tijd klinken
   let telaat=false;
   const klok=setTimeout(()=>{telaat=true;if(mijn===beurt)telefoon(tekst);},TE_LAAT);
-  geluidVoor(tekst).then(url=>{
+  return geluidVoor(tekst).then(url=>{
    clearTimeout(klok);
    if(mijn!==beurt||telaat)return;
    const a=element();huidigeUrl=url;a.src=url;
@@ -138,7 +149,7 @@ globalThis.BrewStem=(()=>{
  function zetSleutel(v){
   v=String(v||'').trim();
   if(v&&!/^(?:sk_)?[A-Za-z0-9]{32,128}$/.test(v))return false;
-  sleutel=v;afgewezen=false;ontgrendeld=false;
+  sleutel=v;afgewezen=false;spraakGeblokkeerd=false;ontgrendeld=false;
   return true;
  }
  let standaard='';
@@ -149,10 +160,14 @@ globalThis.BrewStem=(()=>{
   if(r.status===404&&!b?.error)throw Error('The voice route is not on this host yet.');
   if(!r.ok){
    const ps=b&&Number.isInteger(b.providerStatus)&&b.providerStatus>0?b.providerStatus:0;
-   if(ps)throw Error((bron()==='letsbrew'?'Lets Brew voice: the voice service said ':'ElevenLabs said ')+ps+'.');
+   if(ps){
+    if(ps===401||ps===403)throw Error(
+     (bron()==='letsbrew'?'Ask the app owner to check the ElevenLabs key and its Voices Read permission.':'Check your ElevenLabs key and its Voices Read permission.')+' (ElevenLabs '+ps+')');
+    throw Error('ElevenLabs could not load voices (ElevenLabs '+ps+').');
+   }
    throw Error((b&&typeof b.error==='string'&&b.error.slice(0,160))||'Could not load your voices.');
   }
-  if(bron()==='letsbrew'){lbUit='';standaard=typeof b?.standaard==='string'&&/^[A-Za-z0-9]{10,40}$/.test(b.standaard)?b.standaard:'';}else afgewezen=false;
+  if(bron()==='letsbrew'){lbUit='';standaard=typeof b?.standaard==='string'&&/^[A-Za-z0-9]{10,40}$/.test(b.standaard)?b.standaard:'';}else{afgewezen=false;spraakGeblokkeerd=false;}
   return (Array.isArray(b?.voices)?b.voices:[]).filter(v=>v&&/^[A-Za-z0-9]{10,40}$/.test(v.voice_id||''));
  }
  function kiesStemId(id,naam){
@@ -169,7 +184,7 @@ globalThis.BrewStem=(()=>{
   try{localStorage.setItem('scc_stem_bron',v);}catch(e){}
   lbUit='';ontgrendeld=false;return true;
  }
- const stand=()=>({bron:bron(),lb:lbKan(),lbUit,standaard,sleutel:!!sleutel,stem:stemId(),naam:stemNaam(),afgewezen,actief:actief()});
+ const stand=()=>({bron:bron(),lb:lbKan(),lbUit,standaard,sleutel:!!sleutel,stem:stemId(),naam:stemNaam(),afgewezen,spraakGeblokkeerd,actief:actief()});
 
  globalThis.addEventListener?.('pagehide',stil);
  return {zeg,voorbereid,stil,kan,ontgrendel,zetSleutel,stemmen,kiesStemId,kiesBron,stand};

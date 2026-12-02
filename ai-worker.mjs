@@ -13,6 +13,20 @@ export const AI_MODEL_STANDAARD='claude-sonnet-5-5';
 const MAX_AI_BODY=6*1024*1024, MAX_TOKENS=4000, MAX_BERICHTEN=60, MAX_TEKST=200000, MAX_BEELDEN=4;
 const HANDLE=/^[a-z0-9_]{3,20}$/;
 const fout=e=>Object.assign(Error(e),{fout:e});
+const TEKST={type:'string'},GETAL={type:'number'};
+const COACH_SCHEMA={
+ type:'object',additionalProperties:false,required:['answer'],
+ properties:{
+  answer:TEKST,
+  recipe:{type:'object',additionalProperties:false,required:['name','methodId','dose','output','temperature','steps'],properties:{
+   name:TEKST,methodId:TEKST,beanId:{type:['string','null']},dose:GETAL,output:GETAL,temperature:GETAL,
+   grind:TEKST,targetGrind:TEKST,explanation:TEKST,tasteGoal:TEKST,filter:TEKST,grinder:TEKST,
+   orientation:{enum:['standard','inverted']},
+   steps:{type:'array',items:{type:'object',additionalProperties:false,required:['seconds','action','text'],
+    properties:{seconds:{type:'integer'},action:TEKST,text:TEKST,grams:GETAL,valve:{enum:['open','dicht']}}}}
+  }}
+ }
+};
 
 /* vaste lijst: env.AI_MODEL mag er meer noemen, met komma's; de eerste is de standaard */
 export function aiModellen(env){
@@ -46,6 +60,13 @@ export function aiLijf(body,env){
   })};
  });
  const out={model,max_tokens:mx,messages};
+ if(body.response_format==='coffee_coach'&&body.stream!==true&&model===AI_MODEL_STANDAARD){
+  out.output_config={effort:'low',format:{type:'json_schema',schema:COACH_SCHEMA}};
+ }
+ if(body.response_format==='brew_web'&&body.stream!==true){
+  out.max_tokens=Math.min(mx,3200);
+  out.tools=[{type:'web_search_20250305',name:'web_search',max_uses:2}];
+ }
  if(body.stream===true)out.stream=true;
  if(typeof body.system==='string')out.system=tel(body.system);
  else if(Array.isArray(body.system)){
@@ -89,25 +110,51 @@ async function ai(request,env){
  const day=aiDag(),n=await telErbij(env,user.id);
  if(n==null)return json({error:`Daily limit reached (${AI_LIMIET}). Resets at midnight.`,code:'limit'},429,{'X-AI-Left':'0'});
  const left=String(Math.max(0,AI_LIMIET-n));
+ // Workers ondersteunt manual, en een 3xx blijft hieronder een fout.
  let res;
  try{
-  res=await fetch(ANTHROPIC,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','x-api-key':sleutel,'anthropic-version':'2023-06-01'},body:JSON.stringify(lijf)});
+  res=await fetch(ANTHROPIC,{method:'POST',redirect:'manual',signal:lijf.tools?AbortSignal.timeout(55000):undefined,headers:{'Content-Type':'application/json','x-api-key':sleutel,'anthropic-version':'2023-06-01'},body:JSON.stringify(lijf)});
  }catch{
+  console.warn({event:'anthropic_request_failed'});
   await telTerug(env,user.id,day);
   return json({error:'The AI service is not reachable right now.',code:'unreachable'},502,{'X-AI-Left':String(AI_LIMIET-n+1)});
  }
  if(!res.ok){
   await telTerug(env,user.id,day);
+  const kop={'X-AI-Left':String(AI_LIMIET-n+1)};
+  if(res.status===400){
+   const reactie=await leesBody(res,8192).catch(()=>null);
+   const fout=reactie?.error;
+   if(fout?.type==='invalid_request_error'&&typeof fout.message==='string'&&/^Your credit balance is too low to access the Anthropic API\b/i.test(fout.message)){
+    const id=res.headers.get('request-id')||reactie?.request_id;
+    const requestId=typeof id==='string'&&/^req_[A-Za-z0-9_-]{1,100}$/.test(id)?id:undefined;
+    console.warn({event:'anthropic_credit_unavailable',providerStatus:400,requestId});
+    return json({error:'Anthropic reports insufficient API credit for the key used by Lets Brew. Check Plans & Billing in the organization that issued this key.',code:'provider_credit'},503,kop);
+   }
+  }
   try{await res.body?.cancel();}catch{}
-  // geen tekst van de aanbieder doorgeven: alleen een eigen zin en het nummer (providerStatus)
+  // geef een eigen uitleg, zonder ruwe tekst van de aanbieder
   const druk=res.status===429||res.status===529;
   const providerStatus=Number.isInteger(res.status)&&res.status>=100&&res.status<600?res.status:0;
-  return json({error:druk?'Lets Brew AI is busy. Try again in a minute.':'Lets Brew AI could not answer this time.',providerStatus},druk?503:502,{'X-AI-Left':String(AI_LIMIET-n+1)});
+  console.warn({event:'anthropic_http_error',providerStatus});
+  const error=druk?'Lets Brew AI is busy. Try again in a minute.':lijf.tools&&[400,403].includes(providerStatus)
+   ?'Anthropic did not accept web search. Check that web search is enabled and the model supports it.'
+   :'Lets Brew AI could not answer this time.';
+  return json({error,providerStatus},druk?503:502,kop);
  }
  const kop={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-AI-Left':left};
  if(lijf.stream&&res.body)return new Response(res.body,{status:200,headers:{...kop,'Content-Type':'text/event-stream; charset=utf-8'}});
  let data;
  try{data=await res.json();}catch{return json({error:'Lets Brew AI gave an answer the app cannot read.'},502,{'X-AI-Left':left});}
+ if(lijf.tools){
+  const content=Array.isArray(data.content)?data.content:[];
+  data={stop_reason:data.stop_reason,usage:data.usage,content:content.flatMap(block=>{
+   if(block.type==='text')return [{type:'text',text:block.text,citations:(block.citations||[]).map(({type,url,title})=>({type,url,title}))}];
+   if(block.type==='web_search_tool_result'&&Array.isArray(block.content))
+    return [{type:block.type,content:block.content.map(({type,url,title})=>({type,url,title}))}];
+   return [];
+  })};
+ }
  return json(data,200,{'X-AI-Left':left});
 }
 

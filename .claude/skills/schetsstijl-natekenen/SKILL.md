@@ -11,6 +11,12 @@ is de maatstaf. Bekijk er minstens één met de Read-tool voordat je begint, en 
 je resultaat er aan het eind naast. Wat in deze skill staat, is uit die vijf
 gehaald.
 
+[Het Let’s Brew-startscherm](voorbeelden/lets-brew-startscherm.jpg) is een extra
+referentie voor de stijl in de app. Kijk naar de losse bruine lijnen in de
+onderbalk, de licht kruisende kaderlijnen en hoe leesbaar de kleine iconen op
+papier blijven. Gebruik bij een tabicoon dezelfde lijnstem als Home, Beans en
+Brews. Het tandwiel rechtsboven in deze screenshot hoort bij de oude indeling.
+
 ## De stijl, precies
 
 **Inkt en papier**

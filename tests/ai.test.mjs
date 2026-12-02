@@ -43,7 +43,7 @@ function nepAnthropic(antwoord={status:200}){
     'event: message_stop\ndata: {"type":"message_stop"}\n\n';
    return new Response(sse,{status:200,headers:{'Content-Type':'text/event-stream'}});
   }
-  if(antwoord.status!==200)return new Response(JSON.stringify({error:{message:'upstream says '+SLEUTEL}}),{status:antwoord.status,headers:{'Content-Type':'application/json'}});
+  if(antwoord.status!==200)return new Response(JSON.stringify({error:antwoord.error||{message:'upstream says '+SLEUTEL}}),{status:antwoord.status,headers:{'Content-Type':'application/json'}});
   return new Response(JSON.stringify({content:[{type:'text',text:'Grind finer.'}],usage:{input_tokens:10,output_tokens:4}}),{status:200,headers:{'Content-Type':'application/json'}});
  };
  return {calls,herstel:()=>{globalThis.fetch=oud;}};
@@ -159,7 +159,7 @@ test('ai: model en max_tokens geforceerd, alleen bekende velden, sleutel nooit i
   assert.equal(nep.calls.length,1);
   const c=nep.calls[0];
   assert.equal(c.url,'https://api.anthropic.com/v1/messages');
-  assert.equal(c.init.headers['x-api-key'],SLEUTEL);assert.equal(c.init.redirect,'error');
+  assert.equal(c.init.headers['x-api-key'],SLEUTEL);assert.equal(c.init.redirect,'manual');
   assert.deepEqual(Object.keys(c.body).sort(),['max_tokens','messages','model','system']);
   assert.equal(c.body.model,AI_MODEL_STANDAARD);assert.equal(c.body.max_tokens,4000);
   assert.deepEqual(c.body.messages[0].content[0],{type:'text',text:'hoi'},'onbekende velden binnen een blok ook weg');
@@ -171,7 +171,7 @@ test('ai: model en max_tokens geforceerd, alleen bekende velden, sleutel nooit i
    assert.equal(f.status,502);assert.ok(!f.tekst.includes(SLEUTEL));assert.ok(!f.tekst.includes('upstream says'));assert.equal(f.left,'49');
    assert.equal(f.data.providerStatus,401,'alleen het nummer van de aanbieder gaat mee');
   }finally{nep2.herstel();}
-  for(const [st,verwacht] of [[403,502],[404,502],[429,503],[529,503]]){
+  for(const [st,verwacht] of [[302,502],[400,502],[403,502],[404,502],[429,503],[529,503]]){
    const nep3=nepAnthropic({status:st});
    try{
     const f=await vraag(env,jesse,'POST','/api/ai',VRAAG);
@@ -179,6 +179,16 @@ test('ai: model en max_tokens geforceerd, alleen bekende velden, sleutel nooit i
     assert.deepEqual(Object.keys(f.data).sort(),['error','providerStatus']);assert.ok(!f.tekst.includes(SLEUTEL));
    }finally{nep3.herstel();}
   }
+  const leegTegoed=nepAnthropic({status:400,error:{type:'invalid_request_error',message:'Your credit balance is too low to access the Anthropic API. Internal '+SLEUTEL}});
+  try{
+   const f=await vraag(env,jesse,'POST','/api/ai',VRAAG);
+   assert.equal(f.status,503);
+   assert.equal(f.data.code,'provider_credit');
+   assert.match(f.data.error,/Plans & Billing/);
+   assert.equal(f.data.providerStatus,undefined,'toon de specifieke uitleg in de app');
+   assert.equal(f.left,'49');
+   assert.ok(!f.tekst.includes(SLEUTEL));
+  }finally{leegTegoed.herstel();}
   assert.equal(env.DB.db.prepare('SELECT count FROM ai_usage').get().count,1,'mislukte vraag telt niet');
   // een toegestaan ander model uit env.AI_MODEL mag wel
   const env2={...env,AI_MODEL:AI_MODEL_STANDAARD+',ander-model-1'};
@@ -294,4 +304,41 @@ test('social: een account op slot is voor anderen weg (feed, profiel, zoeken, vo
  assert.equal((await s('DELETE','/api/social/follower',{handle:'troll'})).status,200);
  assert.equal((await s('POST','/api/social/block',{handle:'troll'})).status,200);
  assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM follows').get().n,0);
+});
+
+
+test('coffee coach requests a fixed response schema only for supported non-streaming calls',()=>{
+ const messages=[{role:'user',content:'Kies een zetmethode.'}];
+ const body={messages,max_tokens:4000,response_format:'coffee_coach',output_config:{effort:'max'}};
+ const out=aiLijf(body,{});
+ assert.equal(out.output_config.effort,'low');
+ assert.equal(out.output_config.format.type,'json_schema');
+ assert.deepEqual(out.output_config.format.schema.required,['answer']);
+ assert.equal(out.output_config.format.schema.properties.recipe.additionalProperties,false);
+ assert.equal(aiLijf({...body,stream:true},{}).output_config,undefined);
+ assert.equal(aiLijf({...body,response_format:'other'},{}).output_config,undefined);
+});
+
+test('brew web mode adds only the capped Anthropic search tool and returns compact source metadata',async()=>{
+ const env=omgeving();
+ const who=await gebruiker(env,'searcher',{ai:1});
+ const original=globalThis.fetch;
+ let outbound;
+ globalThis.fetch=async(url,init)=>{
+  outbound=JSON.parse(init.body);
+  return Response.json({stop_reason:'end_turn',usage:{output_tokens:60},content:[
+   {type:'server_tool_use',input:{query:'AeroPress standard recipe'}},
+   {type:'web_search_tool_result',content:[{type:'web_search_result',url:'https://example.org/recipe',title:'Recipe',encrypted_content:'provider-only'}]},
+   {type:'text',text:'{"source":"https://example.org/recipe"}',citations:[{type:'web_search_result_location',url:'https://example.org/recipe',cited_text:'quoted text'}]}
+  ]});
+ };
+ try{
+  const result=await vraag(env,who,'POST','/api/ai',{...VRAAG,max_tokens:99000,response_format:'brew_web',tools:[{name:'untrusted'}]});
+  assert.equal(result.status,200);
+  assert.deepEqual(outbound.tools,[{type:'web_search_20250305',name:'web_search',max_uses:2}]);
+  assert.equal(outbound.max_tokens,3200);
+  assert.deepEqual(result.data.content[0].content,[{type:'web_search_result',url:'https://example.org/recipe',title:'Recipe'}]);
+  assert.match(result.data.content[1].text,/example.org/);
+  assert.doesNotMatch(result.tekst,/provider-only|quoted text|AeroPress standard recipe/);
+ }finally{globalThis.fetch=original;}
 });

@@ -19,14 +19,16 @@ function openDetail(id){
   const fam=methodFamily(b.method);
   const ratioTxt=b.ratio?('1:'+(+b.ratio).toFixed(1)):'—';
   const bean=b.beanId?beanById(b.beanId):null;
-  const advice=(bean&&bean.dialIn&&bean.dialIn.method===b.method&&bean.dialIn.grind)?bean.dialIn:null;
+  const advice=bean?.dialIn?.method===b.method&&b.grinder&&bean.dialIn.grinder===b.grinder?bean.dialIn:null;
   const prepHtml=prepSummaryHTML(b);
-  // maling: eigen invoer, anders (bij filter) de door AI+gear berekende maalstand
-  const malingVal=b.grind?esc(b.grind):(advice?esc(advice.grind)+' <small style="color:var(--ink-soft);font-size:15px">✦</small>':'—');
-  const beanName=(b.beans&&b.beans.trim())?b.beans.trim():(bean?bean.name:'');
+  const usedGrind=b.grindMeasured!==false?b.grind:'';
+  const plannedGrind=b.grindTarget||b.target?.grind||'';
+  const malingVal=usedGrind?esc(usedGrind):'—';
+  const grindPlan=plannedGrind&&plannedGrind!==usedGrind?'<div class="stat"><div class="k">planned grind</div><div class="v hand">'+esc(plannedGrind)+'</div></div>':'';
+  const title=brewDisplayName(b,m);
+  const beanName=brewBoonNaam(b);
   const scoreTxt=(+b.score).toFixed(1);
-  // ondertitel: bij eigen titel de methode + boon, anders (methode staat al als titel) alleen de boon
-  const subParts=[];if(b.title&&b.title.trim())subParts.push(esc(m.name));if(beanName)subParts.push(esc(beanName));
+  const subtitle=[m.name,beanName].filter((name,i)=>name&&name!==title&&!(i===1&&name===m.name)).join(' · ');
   const bloomTxt=b.bloom?[b.bloom.g?b.bloom.g+' g':'',b.bloom.s?b.bloom.s+' s':''].filter(Boolean).join(' · '):'';
   // filter-raster bevat bloom en zet score+ratio klein bovenaan; espresso houdt score in het raster
   const grid = fam==='filter' ? `
@@ -38,7 +40,7 @@ function openDetail(id){
         <div class="stat"><div class="k">time</div><div class="v hand">${esc(b.time||'—')}</div></div>
         ${b.draw?'<div class="stat"><div class="k">drawdown</div><div class="v hand">'+esc(b.draw)+'</div></div>':''}
         ${b.bed?'<div class="stat"><div class="k">bed</div><div class="v hand">'+esc(bedName(b.bed))+'</div></div>':''}
-        <div class="stat"><div class="k">grind</div><div class="v hand">${malingVal}</div></div>
+        <div class="stat"><div class="k">grind used</div><div class="v hand">${malingVal}</div></div>${grindPlan}
         <div class="stat"><div class="k">temp</div><div class="v hand">${b.temp?esc(b.temp)+'°C':'—'}</div></div>
       </div>` : `
       <div class="stat-ratio">ratio ${ratioTxt} · score ${scoreTxt}/10</div>
@@ -46,15 +48,25 @@ function openDetail(id){
         <div class="stat"><div class="k">dose in</div><div class="v hand">${b.dose?esc(b.dose)+' g':'—'}</div></div>
         <div class="stat"><div class="k">yield out</div><div class="v hand">${b.yield?esc(b.yield)+' g':'—'}</div></div>
         <div class="stat"><div class="k">shot time</div><div class="v hand">${esc(b.time||'—')}</div></div>
-        <div class="stat"><div class="k">grind</div><div class="v hand">${malingVal}</div></div>
+        <div class="stat"><div class="k">grind used</div><div class="v hand">${malingVal}</div></div>${grindPlan}
         <div class="stat"><div class="k">temp</div><div class="v hand">${b.temp?esc(b.temp)+'°C':'—'}</div></div>
       </div>`;
+  const previous=state.brews.find(row=>row.id===b.previousBrewId);
   document.getElementById('detail-body').innerHTML=`
-    <div class="detail-top"><button onclick="goBack('brews')">‹</button>
-      <div class="h hand">${esc((b.title&&b.title.trim())?b.title:m.name)}</div><div class="edit hand" onclick="openEdit(state.brews.find(x=>x.id==='${id}'))">edit</div></div>
-    ${subParts.length?'<div class="subtitle" style="text-align:center;margin:-8px 0 4px">'+subParts.join(' · ')+'</div>':''}
+    <div class="detail-top brew-detail-top">
+      <button type="button" aria-label="Back" onclick="goBack('brews')">‹</button>
+      <div class="brew-detail-heading">
+        <h1 class="h hand">${esc(title)}</h1>
+        ${subtitle?`<p class="brew-detail-meta">${esc(subtitle)}</p>`:''}
+      </div>
+      <button class="edit hand" type="button" onclick="openEdit(state.brews.find(x=>x.id===currentDetail))">Edit</button>
+    </div>
+    <div class="brew-repeat-actions">
+      <button type="button" class="save-btn" onclick="brewAgain(currentDetail)">Brew again</button>
+      ${previous?`<button type="button" class="ws-button" data-ws="brew" data-id="${esc(previous.id)}">Previous brew${previous.grind&&previous.grindMeasured!==false?' · '+esc(previous.grind):''}</button>`:''}
+    </div>
     <div class="hero-img"><span class="doodle steam" style="top:0;left:50%;">∿ ∿ ∿</span>${iconHTML(m,210)}</div>
-    <div class="stat-card sketch" style="background:var(${m.tint});">${grid}</div>
+    <div class="stat-card sketch" style="background:var(${brewMethodTint(m)});">${grid}</div>
     ${(fam==='espresso'&&b.target&&fmtShot(b.target))?'<div class="notes-card sketch soft"><div class="k">target (dial-in)</div><div class="v">'+esc(fmtShot(b.target))+'</div></div>':''}
     ${(fam==='espresso'&&b.shot&&typeof b.shot==='object')?'<div class="notes-card sketch soft"><div class="k">shot clock</div><div class="v">'+esc(shotFasen(b.shot))+'</div></div>':''}
     ${advice?'<div class="notes-card sketch soft"><div class="k">grind tip'+(fam==='espresso'?'':' — gear-aware')+'</div><div class="v">next time: grind '+esc(advice.grind)+(advice.reason?' <span style="color:var(--ink-soft)">— '+esc(advice.reason)+'</span>':'')+'</div></div>':''}
@@ -69,7 +81,6 @@ function openDetail(id){
     ${typeof BrewWorkspace!=='undefined'?BrewWorkspace.historyRecipeHTML(b):(b.guide?customGuideHTML(b.guide):'')}
     <div class="detail-actions sketch soft">
       <button class="act" onclick="delBrew('${id}')"><span class="ic">${ICO.del}</span>delete</button>
-      <button class="act primary hand" onclick="brewAgain('${id}')">brew again</button>
       <button class="act" onclick="deelOpen('brew','${id}')"><span class="ic">${ICO.send}</span>share</button>
       <button class="act" onclick="shareBrew('${id}')"><span class="ic">${ICO.chat}</span>text</button>
       ${featOn('sharecards')?`<button class="act" onclick="shareCard('${id}')"><span class="ic"><svg viewBox="0 0 24 24" class="acic"><path d="M4.3 6.2 Q12 5.8 19.8 6.5 M19.5 6.1 Q20.1 12 19.6 17.9 M19.8 17.6 Q12 18.2 4.2 17.6 M4.5 17.9 Q3.8 12 4.4 6"/><path d="M6.8 10 Q9.5 9.6 12.2 10.2 M6.8 13.5 Q10 13.1 13.2 13.7" opacity="0.6"/><path d="M18 11 Q18.5 12.4 17 13 Q15.5 12.8 15.6 11.3 Q16.1 10.2 17.5 10.5" opacity="0.7"/></svg></span>card</button>`:''}

@@ -93,15 +93,10 @@ test('coffee coach: the ask button follows the provider, drawn icons, English st
  // geen emoji op de knoppen, wel getekende iconen zonder cirkels of rechthoeken
  const teksten=await page.locator('#page-assistant .ws-vraag-rij button').allTextContents();
  expect(teksten.join('')).not.toMatch(/[←-⯿\u{1f000}-\u{1faff}]/u);
- expect(await page.locator('#page-assistant .ws-vraag-rij button svg.acic').count()).toBe(3);
+ expect(await page.locator('#page-assistant .ws-vraag-rij button svg.acic').count()).toBe(1);
  expect(await page.locator('#page-assistant .ws-vraag-rij :is(circle,rect,ellipse)').count()).toBe(0);
- // nette rij: vragen over de hele breedte, praten en stoppen even groot naast elkaar
- const [a,b,c]=await Promise.all(['#ws-ai-send','#ws-voice-start','#ws-voice-stop'].map(s=>page.locator(s).boundingBox()));
- expect(Math.abs(b.y-c.y)).toBeLessThan(2);expect(Math.abs(b.height-c.height)).toBeLessThan(2);expect(Math.abs(b.width-c.width)).toBeLessThan(2);
- expect(a.width).toBeGreaterThan(b.width*1.8);
- // weggaan zonder gesprek zegt niets; een gestopt gesprek in het Engels
- await page.evaluate(()=>{go('home');go('assistant');});
- await expect(page.locator('#ws-voice-status')).toHaveText('');
+ await expect(page.locator('#page-assistant .ws-vraag-rij button')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'Talk live'})).toHaveCount(0);
  expect(await page.evaluate(()=>document.getElementById('page-assistant').innerText)).not.toMatch(/Gesprek|Microfoon|spraak/);
 });
 
@@ -123,24 +118,52 @@ test('no "what is new" sheet, and nothing shows through or under the tab bar',as
  expect(vrij).toBeGreaterThanOrEqual(0);
 });
 
-test('Home: no intro line, "＋ new brew" and "brew ideas" side by side, brew ideas opens Brews → brew ideas',async({page})=>{
+test('Home keeps New Brew and the Coffee Coach without a Brew ideas shortcut',async({page})=>{
  await open(page);
- await page.setViewportSize({width:390,height:844});
- await expect(page.locator('#page-home')).not.toContainText('Choose a recipe');
- await expect(page.locator('#page-home .ws-note')).toHaveCount(0);
- const nb=page.locator('#page-home [data-ws="new-brew"]'),bi=page.locator('#page-home [data-ws="library"]');
- await expect(nb).toHaveText('＋ new brew');await expect(bi).toHaveText('brew ideas');
- const [x,y]=await Promise.all([nb.boundingBox(),bi.boundingBox()]);
- expect(Math.abs(x.y-y.y)).toBeLessThan(1);expect(Math.abs(x.height-y.height)).toBeLessThan(1);expect(Math.abs(x.width-y.width)).toBeLessThan(2);
- const st=await page.evaluate(()=>[...document.querySelectorAll('#page-home [data-ws="new-brew"],#page-home [data-ws="library"]')].map(b=>{const c=getComputedStyle(b);return [c.fontSize,c.fontFamily,c.backgroundColor,c.borderRadius,c.paddingTop].join('|');}));
- expect(st[0]).toBe(st[1]);
- await bi.click();
- await expect(page.locator('#page-recipes')).toBeVisible();
- await expect(page.locator('#page-recipes [data-ws="brews-kant"][data-value="ideas"]')).toHaveClass(/selected/);
- await expect(page.locator('#nav [data-p="brews"]')).toHaveClass(/on/);
- // terug naar Brews via de tab houdt brew ideas vast
- await page.evaluate(()=>go('home'));await page.locator('#nav [data-p="brews"]').click();
- await expect(page.locator('#page-recipes')).toBeVisible();
+ const actions=page.locator('#page-home .home-acties');
+ await expect(actions.locator('[data-ws="new-brew"]')).toHaveText('new brew');
+ await expect(actions.locator('[data-ws="coach"]')).toContainText('Coffee coach');
+ await expect(actions.locator('[data-ws="library"]')).toHaveCount(0);
+ await page.locator('#nav [data-p="brews"]').tap();
+ await expect(page.locator('#page-brews h1')).toHaveText('My brews');
+});
+test('Home opens New Bean beside Coffee coach, and the choice rows scroll sideways only',async({page})=>{
+ await open(page);
+ await page.setViewportSize({width:320,height:700});
+ const bean=page.locator('#page-home [data-ws="new-bean"]');
+ const coach=page.locator('#page-home [data-ws="coach"]');
+ await expect(bean).toHaveText('new bean');
+ await expect(bean.locator('svg.navic')).toHaveAttribute('aria-hidden','true');
+ expect(await bean.locator('svg.navic').innerHTML()).toBe(await page.locator('#nav [data-p="beans"] svg').innerHTML());
+ const [left,right]=await Promise.all([bean.boundingBox(),coach.boundingBox()]);
+ expect(left.x+left.width).toBeLessThan(right.x);
+ expect(left.y).toBe(right.y);
+ await bean.tap();
+ await expect(page.locator('#beanform-title')).toHaveText('New Bean');
+ const dimensions=await page.evaluate(()=>{
+  const screen=document.querySelector('#page-beanform .screen');
+  return {
+   screen:{overflow:getComputedStyle(screen).overflowX,delta:screen.scrollWidth-screen.clientWidth},
+   rows:['b-roast','beanform-methods'].map(id=>{
+    const el=document.getElementById(id),style=getComputedStyle(el);
+    return {x:style.overflowX,y:style.overflowY,touch:style.touchAction,wide:el.scrollWidth>el.clientWidth,tall:el.scrollHeight>el.clientHeight};
+   })
+  };
+ });
+ expect(dimensions.screen).toEqual({overflow:'hidden',delta:0});
+ expect(dimensions.rows).toEqual(Array.from({length:2},()=>({x:'auto',y:'hidden',touch:'pan-x',wide:true,tall:false})));
+ await page.locator('#b-roast button').first().evaluate(button=>{
+  button.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[new Touch({identifier:1,target:button,clientX:30,clientY:300})]}));
+  button.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[new Touch({identifier:1,target:button,clientX:140,clientY:300})]}));
+ });
+ await expect(page.locator('#page-beanform')).toBeVisible();
+ await page.locator('#page-beanform').getByRole('button',{name:'Back',exact:true}).tap();
+ await expect(page.locator('#page-home')).toBeVisible();
+ await bean.tap();
+ await page.locator('#b-name').fill('Guji vanaf Home');
+ await page.locator('#b-save').tap();
+ await expect(page.locator('#page-beans')).toBeVisible();
+ await expect(page.locator('#beans-list')).toContainText('Guji vanaf Home');
 });
 
 test('method drawings fall back: unknown method on a synced brew, a broken path in an old state',async({page})=>{
@@ -170,9 +193,9 @@ test('names and labels: brew ideas wording, English pick buttons that stay still
  expect(alles).not.toMatch(/hoffmann|kasuya|\brao\b|\btay\b|wipvasutt/i);
  await page.evaluate(()=>beginBrew('aeropress'));
  if(!(await page.locator('#pc-pick').isVisible()))await page.locator('#pcard-recipe .pc-head').tap();
- await expect(page.locator('#pcard-recipe .pc-n')).toHaveText('brew idea');
+ await expect(page.locator('#pcard-recipe .pc-n')).toHaveText('recipe');
  await expect(page.locator('#pc-pick .lp')).toHaveText(['standard','inverted']);
- await expect(page.locator('#pc-over')).not.toContainText('Hoffmann');
+ await expect(page.locator('#pc-pick')).not.toContainText('Hoffmann');
  // stilstaand: een nieuwe render houdt dezelfde knoppen (en dus dezelfde getekende randen)
  const voor=await page.evaluate(()=>{const b=document.querySelector('#pc-pick .lp');b.dataset.merk='1';return getComputedStyle(b).transitionDuration+'|'+getComputedStyle(b).animationName;});
  await page.evaluate(()=>{pourRecipes();pourRecipes();});

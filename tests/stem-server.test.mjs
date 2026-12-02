@@ -66,11 +66,19 @@ test('Lets Brew voice: daglimiet atomair, een fout bij ElevenLabs telt niet, de 
   assert.equal(JSON.parse(t).providerStatus,st);
  }
  // ook /voices met de server-sleutel: 502 met alleen het nummer
- for(const st of [401,403,404]){
+ for(const st of [302,401,403,404]){
   const r=await met(async()=>Response.json({detail:{status:'missing_permissions',message:'bad '+SERVER_KEY}},{status:st}),()=>stemRoute(lbReq('/api/stem/voices',{},ok),env));
   assert.equal(r.status,502);const t=await r.text();assert.ok(!t.includes(SERVER_KEY));assert.ok(!t.includes('missing_permissions'));
   assert.equal(JSON.parse(t).providerStatus,st);
  }
+ const blocked=await met(
+  async()=>Response.json({detail:{status:'detected_unusual_activity',message:'private '+SERVER_KEY}},{status:401}),
+  ()=>stemRoute(lbReq('/api/stem/zeg',{text:'Nu.',voice_id:VOICE},ok),env)
+ );
+ assert.equal(blocked.status,502);
+ const blockedBody=await blocked.json();
+ assert.equal(blockedBody.code,'provider_security_block');
+ assert.ok(!JSON.stringify(blockedBody).includes(SERVER_KEY));
  const weg=await met(async()=>{throw Error('netwerk '+SERVER_KEY);},()=>stemRoute(lbReq('/api/stem/zeg',{text:'Nu.',voice_id:VOICE},ok),env));
  assert.equal(weg.status,502);assert.ok(!(await weg.text()).includes(SERVER_KEY));
  assert.equal(telling(env,ok.id),5);

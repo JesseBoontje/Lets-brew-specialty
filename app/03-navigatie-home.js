@@ -71,12 +71,16 @@ function isBrew(b){return !!(b&&typeof b==='object'&&typeof b.method==='string'&
 function zichtbareBrews(){return (Array.isArray(state.brews)?state.brews:[]).filter(isBrew);}
 // de naam van de boon: wat er bij de brew staat, anders de gekoppelde boon
 function brewBoonNaam(b){const n=String(b.beans||'').trim();if(n)return n;const bean=b.beanId&&typeof beanById==='function'?beanById(b.beanId):null;return (bean&&bean.name)||'';}
+function brewDisplayName(b,method){
+  return String(b.title||'').trim()||brewBoonNaam(b)||method.name||'Brew';
+}
 // een brew als gewone zin: "V60 with Kenya, 15 g to 250 g, 2:45"
 function brewZin(b,m){
   const naam=(m&&m.name)||'brew',boon=brewBoonNaam(b);
   const delen=[(b.title&&b.title.trim()?naam+' with ':'')+(boon||naam)];
   if(b.dose)delen.push(b.dose+' g'+(b.yield?' to '+b.yield+' g':''));
   if(b.time)delen.push(b.time);
+  if(b.grind&&b.grindMeasured!==false)delen.push('grind '+b.grind+(b.grinder?' on '+b.grinder:''));
   if(b.temp)delen.push(b.temp+' °C');
   return delen.join(', ');
 }

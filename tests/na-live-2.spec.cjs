@@ -73,10 +73,9 @@ test('Home: a record without method or time is not shown as a brew; a brew witho
  expect(ts[1]).toBe(ts[0]);
 });
 
-test('brew idea editor: the line points to "my brews"',async({page})=>{
+test('the recipe editor describes a method plan',async({page})=>{
  await open(page);
- await expect(page.locator('#page-recipe .subtitle')).toHaveText(/under my brews\.$/);
- expect(await page.locator('#page-recipe .subtitle').textContent()).not.toMatch(/under Brews/);
+ await expect(page.locator('#page-recipe .subtitle')).toHaveText('Edit the plan you want to use for this brew method.');
 });
 
 test('weather: no location request at start; only after turning it on or tapping the line',async({page,context})=>{

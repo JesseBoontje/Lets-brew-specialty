@@ -75,6 +75,8 @@ test('a new brew and a new shot cannot be saved without a bean; a new bean can b
  await page.evaluate(()=>go('choosebean'));
  await page.getByRole('button',{name:'＋ add a new bean'}).tap();
  await expect(page.locator('#page-beanform')).toBeVisible();
+ await expect(page.locator('#enrich-row + .field > #b-url')).toBeVisible();
+ await expect(page.locator('.field:has(> #b-url) + .field > #b-name')).toBeVisible();
  await page.locator('#b-name').fill('Rwanda Nyamasheke');
  await page.locator('#b-save').tap();
  const id=await page.evaluate(()=>state.beans.find(b=>b.name==='Rwanda Nyamasheke')?.id);

@@ -93,23 +93,12 @@ function peakLineFor(beans){
   });
   return kandidaat;
 }
-/* Wat versheid met je maling doet.
-   Vers gebrande bonen zitten vol CO2. Dat gas komt in de puck vrij en houdt het
-   water tegen: de shot loopt traag en schuimt. Na een week of drie is dat gas weg
-   en zijn de bonen brozer, dus de puck geeft nauwelijks weerstand meer en loopt de
-   shot juist door. Vandaar: jong = grover, oud = fijner. */
 function freshGrindHint(days){
   if(days==null)return null;
-  if(days<=2)  return {dir:'coarser', s:'too fresh',
-    t:'still full of CO₂. The gas holds the water back, so expect a slow, foamy shot. Go a notch coarser — or give the bag a few more days.'};
-  if(days<=6)  return {dir:'coarser', s:'still degassing',
-    t:'still letting go of gas. If it runs slower than yesterday, go half a step coarser; tomorrow it will be a little quicker again.'};
-  if(days<=21) return {dir:'stable', s:'in the window',
-    t:'the settled stretch. Yesterday\'s grind should still hold today.'};
-  if(days<=32) return {dir:'finer', s:'past peak',
-    t:'most of the CO₂ has gone, so the puck offers less resistance and the shot runs faster. A notch finer.'};
-  return {dir:'finer', s:'old',
-    t:'little gas left, brittle beans, plenty of fines. Grinding finer catches some of it, but there is not much left to save.'};
+  if(days<=2)return {s:'just roasted',t:'Freshly roasted coffee is still releasing gas. Taste and measure before changing the grind.'};
+  if(days<=6)return {s:'still degassing',t:'Compare shots at the same dose and yield as the coffee rests.'};
+  if(days<=21)return {s:'in the window',t:'Use your last comparable brew as a starting point.'};
+  return {s:'older roast',t:'If the taste or flow has changed, measure before adjusting the grind.'};
 }
 /* Wat versheid met je bloom doet.
    Bij espresso corrigeer je vers gas met de maling, want daar meet je de
@@ -122,7 +111,7 @@ function freshBloomHint(days){
   if(days<=21)return {mult:2.5, sec:40, s:'in the window',
     t:'the settled stretch. A normal bloom is all it needs.'};
   if(days<=32)return {mult:2, sec:30, s:'past peak',
-    t:'less gas left, so the bloom falls flat sooner. Shorten it and grind a touch finer to keep the sweetness.'};
+    t:'less gas left, so the bloom falls flat sooner. A shorter bloom may be enough. Adjust grind from the result in the cup.'};
   return {mult:2, sec:30, s:'old',
     t:'barely any gas. A long bloom only cools the bed now — keep it short and grind finer.'};
 }
@@ -179,22 +168,15 @@ function routeOpties(b){
   const een=laatst||(aan[0]||{}).id;
   return een?[een]:(mList[0]?[mList[0]]:[]);
 }
-function brewBeanMet(beanId,mid){
+function brewBeanMet(beanId,mid,replace=false){
   const b=beanById(beanId);if(!b)return;
   if(!mid)mid=(state.methods.filter(m=>m.on)[0]||{}).id||null;
   if(mid&&methodById(mid)?.on&&b.lastMethod!==mid){b.lastMethod=mid;save();}
-  if(methodFamily(mid)==='espresso'){
-    pendingTarget=null;formPrep={};pendingRecipe=null;openDialIn(mid);
-    setTimeout(()=>{
-      pickDiBean(beanId);
-      // je laatste shot met deze boon op deze machine is het beste startpunt
-      if(featOn('smartdefaults')){
-        const l=state.brews.filter(x=>x.beanId===beanId&&x.method===mid).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
-        if(l){if(l.dose)setVal('di-dose',l.dose);if(l.yield)setVal('di-yield',l.yield);if(l.grind)setVal('di-grind',l.grind);if(typeof diAdvice==='function')diAdvice();}
-      }
-    },0);
+  beginBrew(mid,beanId,replace);
+  if(currentPage==='dialin'&&featOn('smartdefaults')){
+    const l=state.brews.filter(x=>x.beanId===beanId&&x.method===formMethod).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
+    if(l){if(l.dose)setVal('di-dose',l.dose);if(l.yield)setVal('di-yield',l.yield);if(l.grind)setVal('di-grind',l.grind);diAdvice();}
   }
-  else{openForm(mid);setTimeout(()=>pickBean(beanId),0);}
 }
 function routeTip(b){
   const r=b.roast||'';
@@ -206,11 +188,11 @@ function routeOpen(b,opts){
   const el=document.getElementById('route-pop');if(!el){brewBeanMet(b.id,opts[0]);return;}
   const knoppen=opts.map((id,i)=>{
     const m=methodById(id);if(!m)return '';
-    const esp=methodFamily(id)==='espresso';
+    const route=compactBrewMethod(id)?'brew steps':methodFamily(id)==='espresso'?'dial in':featOn('pourcoach')?'pour coach':'brew';
     const l=state.brews.filter(x=>x.beanId===b.id&&x.method===id).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
     const sub=l&&l.dose?('last time '+esc(l.dose)+' g → '+esc(l.yield||'?')+' g'):'first time with this bean';
     return '<button type="button" class="route-knop'+(i===0?' eerst':'')+'" data-b="'+esc(b.id)+'" data-m="'+esc(id)+'" onclick="routeKies(this.dataset.b,this.dataset.m)">'+
-      '<span class="route-ic">'+iconHTML(m,34)+'</span><span><b>'+esc(m.name)+' · '+(esp?'dial in':'pour coach')+'</b><span>'+sub+'</span></span></button>';
+      '<span class="route-ic">'+iconHTML(m,34)+'</span><span><b>'+esc(m.name)+' · ' +route+'</b><span>'+sub+'</span></span></button>';
   }).join('');
   const tip=b.fam==='both'?routeTip(b):'';
   el.innerHTML='<div class="aib-pop route-pop" role="dialog" aria-modal="true" aria-labelledby="route-k">'+
@@ -368,12 +350,22 @@ function renderBeanMode(){
 }
 function beanZetMode(w){beanFormWens=!!w;renderBeanMode();}
 /* Vanuit een brew een nieuwe boon maken: na opslaan ga je terug naar die brew,
-   met de nieuwe boon al gekozen. 'choosebean', 'form' of 'dialin'; anders null. */
+   met de nieuwe boon al gekozen. 'home' is de terugknop voor het beginscherm. */
 let beanFormTerug=null;
-function beanFormWeg(){const t=beanFormTerug;beanFormTerug=null;editingBean=null;editingWens=null;go(t||'beans');}
+function beanFormWeg(){goBack(beanFormTerug||'beans');}
+function readNewBeanDraft(wens){
+  try{
+    const draft=JSON.parse(localStorage.getItem('scc_draft_bean')||'null');
+    return draft&&!draft.editingBean&&!draft.editingWens&&draft.beanFormWens===!!wens&&
+      (draft.photo||draft.methods?.length||draft.regions?.length||draft.family||draft.roast||draft.inputs?.some(input=>input.value));
+  }catch{return false;}
+}
 function openBeanForm(wens,terug){
+  const draft=readNewBeanDraft(wens);
+  if(draft){BrewWorkspace.loadBeanDraft();go('beanform');return;}
+  BrewWorkspace.beginBeanDraft();
   editingBean=null; editingWens=null; beanFormWens=!!wens;
-  beanFormTerug=(!wens&&['choosebean','form','dialin'].includes(terug))?terug:null;
+  beanFormTerug=(!wens&&['home','choosebean','form','dialin'].includes(terug))?terug:null;
   ['b-name','b-roaster','b-origin','b-process','b-variety','b-altitude','b-roastdate','b-roasternotes','b-url','b-notes','b-price','b-bagsize'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
   document.getElementById('scan-status').textContent='';
   const er=document.getElementById('enrich-row');if(er)er.style.display='none';
@@ -384,6 +376,7 @@ function openBeanForm(wens,terug){
 }
 function editBean(id){
   const b=state.beans.find(x=>x.id===id);if(!b)return;
+  BrewWorkspace.beginBeanDraft();
   beanFormTerug=null;
   editingBean=id; editingWens=null; beanFormWens=false;
   const set=(f,v)=>{const el=document.getElementById(f);if(el)el.value=v||'';};
@@ -479,9 +472,9 @@ function saveBean(){
       toast('✓ moved from your list to your shelf');}
     else toast('✓ bean saved');
     const terug=beanFormTerug;beanFormTerug=null;
-    if(terug){editingWens=null;save();beanPhoto=null;naNieuweBoon(terug,data.id);return;}
+    if(terug&&terug!=='home'){editingWens=null;BrewWorkspace.finishBeanDraft(save());beanPhoto=null;naNieuweBoon(terug,data.id);return;}
   }
-  beanFormTerug=null;editingWens=null;save();beanPhoto=null;go('beans');
+  beanFormTerug=null;editingWens=null;BrewWorkspace.finishBeanDraft(save());beanPhoto=null;go('beans',false,true);
 }
 // terug naar de brew waar je vandaan kwam, met de nieuwe boon gekozen
 function naNieuweBoon(terug,id){
@@ -511,7 +504,7 @@ function saveBeanAlsWens(naam){
     state.brews.forEach(b=>{if(b.beanId===editingBean)b.beanId=null;});
     toast('✓ back on your list');
   }else toast('✓ on your list');
-  beanFormTerug=null;editingBean=null;editingWens=null;save();beanPhoto=null;go('beans');
+  beanFormTerug=null;editingBean=null;editingWens=null;BrewWorkspace.finishBeanDraft(save());beanPhoto=null;go('beans',false,true);
 }
 function delBean(id){
   if(!confirm('delete this bean?'))return;

@@ -76,30 +76,9 @@ const ESPRESSO_RULES=
   '- Te weinig opbrengst voor de tijd / choking / te traag → GROVER malen.\n'+
   '- Te veel of te snelle opbrengst / waterig / te snel → FIJNER malen.\n'+
   '- Verander één ding tegelijk (de maling); houd dose, temperatuur en puck-prep gelijk.\n'+
-  '- Versheid telt mee. Vers gebrande bonen (0-6 dagen) zitten vol CO2; dat gas remt het water, de shot loopt trager en schuimt -> iets GROVER en laat ze eerst rusten.\n'+
-  '- Tussen ongeveer 7 en 21 dagen is de boon stabiel; dan hoef je niet voor versheid te corrigeren.\n'+
-  '- Vanaf ongeveer 25 dagen is het CO2 grotendeels weg en is de boon brozer; de puck geeft minder weerstand en de shot loopt sneller -> iets FIJNER.\n'+
+  '- Versheid kan de extractie beïnvloeden. Corrigeer op basis van een vergelijkbare gemeten shot.\n'+
   '- Corrigeer nooit voor versheid tegen de gemeten doorloopsnelheid in: wat je werkelijk meet gaat voor.';
-/* ---------------- waar je maalstand begint ----------------
-   Drie dingen op de zak zeggen samen al veel over hoe snel een boon oplost, en
-   dus of je fijner of grover moet beginnen dan bij je vorige zak:
-
-   - BRANDING weegt het zwaarst. Donkerder branden maakt de boon brozer en beter
-     oplosbaar: hij loopt sneller door, dus grover. Licht gebrand is dichter en
-     trager: fijner, en warmer zetten.
-   - PROCES verandert de celstructuur. Een natural droogt met vrucht en al en
-     houdt een zwakkere structuur over: die extraheert het snelst, dus grover.
-     Washed houdt de stevigste structuur en loopt het traagst: fijner. Honey en
-     pulped natural zitten ertussenin.
-   - HOOGTE staat voor dichtheid. Boven ongeveer 1800 m groeit de boon langzamer
-     en wordt hij harder: trager, dus fijner. Onder de 1100 m juist zachter.
-
-   Decaf is een geval apart: het ontcafeïneren tast de celstructuur aan, de boon
-   is brozer en geeft meer fijn stof. De praktijk is verdeeld over de richting,
-   dus daar zeggen we: opnieuw afstellen in plaats van doorrekenen.
-
-   Alles wordt uitgedrukt in "stappen fijner" (positief) of grover (negatief).
-   Het is een startpunt, geen voorspelling — wat je meet gaat altijd voor.     */
+/* Branding can inform a starting grind. Water flow is measured during brewing. */
 function altitudeOf(b){
   const m=(''+(b&&b.altitude||'')).match(/\d{3,4}/g);
   if(!m||!m.length)return null;
@@ -119,18 +98,8 @@ function beanDensity(b){
   if(ri>=0){
     const bij=(2-ri)*0.9;                       // light +1.8 ... dark -1.8
     score+=bij;
-    if(ri<=1)redenen.push('licht gebrand: dichter en trager oplosbaar');
-    else if(ri>=3)redenen.push('donker gebrand: brozer en beter oplosbaar');
-  }
-  const proc=(b.process||'').toLowerCase();
-  if(/natural|dry|anaerob|carbonic/.test(proc)){score-=0.7;redenen.push('natural: zwakkere celstructuur, loopt sneller door');}
-  else if(/honey|pulped|semi/.test(proc)){score-=0.3;redenen.push('honey: zit tussen natural en washed in');}
-  else if(/washed|wet/.test(proc)){score+=0.4;redenen.push('washed: stevigste structuur, loopt het traagst');}
-  const alt=altitudeOf(b);
-  if(alt!=null){
-    if(alt>=1800){score+=0.6;redenen.push(alt+' m: harde, dichte boon');}
-    else if(alt>=1400){score+=0.3;}
-    else if(alt<1100){score-=0.4;redenen.push(alt+' m: zachtere boon');}
+    if(ri<=1)redenen.push('lichte branding is vaak minder makkelijk te extraheren');
+    else if(ri>=3)redenen.push('donkere branding is vaak makkelijker te extraheren');
   }
   return {score,redenen,decaf:isDecaf(b)};
 }
@@ -143,12 +112,16 @@ function beanDial(bean,methodId){
     .map(k=>Object.assign({method:k},d[k])).sort((a,b)=>(b.ts||0)-(a.ts||0));
   return alle.length?alle:null;
 }
-// hoe verhoudt de ene methode zich tot de andere? binnen dezelfde familie zit je
-// in dezelfde orde van grootte; espresso is en blijft de fijnste kant
-function dialOverstap(van,naar){
-  const fv=methodFamily(van), fn=methodFamily(naar);
-  if(fv===fn)return null;
-  return fn==='espresso'?'duidelijk fijner':'duidelijk grover';
+function knownBrewGrinder(mid){
+  const grinders=gearVoor(mid).filter(g=>g.kind==='grinder'&&g.name);
+  if(mid===formMethod&&methodFamily(mid)==='filter'&&formMolen)return formMolen;
+  if(mid===formMethod&&methodFamily(mid)==='espresso'&&grinders.some(g=>g.name===diGrinder))return diGrinder;
+  return grinders.length===1?grinders[0].name:null;
+}
+function matchingDialAdvice(bean,mid){
+  const grinder=knownBrewGrinder(mid);
+  const advice=bean?.dialIn;
+  return grinder&&advice?.grinder===grinder&&advice.method===mid?advice:null;
 }
 // "18 g -> 36 g in 0:28", voor de kaart en voor de prompt
 function dialCijfers(d){
@@ -161,36 +134,41 @@ function dialCijfers(d){
 /* Het startpunt. Eerst kijken of je zoiets al eens gezet hebt op deze methode;
    dat is jouw molen op jouw machine en verslaat elke vuistregel. Anders reken
    we het verschil met je laatste zak om in stappen.                          */
+function brewGrindEvidence(mid,beanId,grinder,setup={},exclude=null){
+  if(!grinder||!beanId)return [];
+  return state.brews.filter(b=>b.id!==exclude&&b.method===mid&&b.beanId===beanId&&b.grinder===grinder&&b.grind&&b.grindMeasured!==false&&
+    (!(setup.dose>0)||(b.dose>0&&Math.abs(b.dose-setup.dose)<=Math.max(0.5,setup.dose*0.05)))&&
+    (!(setup.output>0)||(b.yield>0&&Math.abs(b.yield-setup.output)<=Math.max(2,setup.output*0.05)))&&
+    (!setup.orientation||b.recipeSnapshot?.houding===setup.orientation))
+    .sort((a,b)=>b.ts-a.ts);
+}
+function comparableGrindReference(brews){
+  return brews.find(b=>b.cup==='goed'||(b.score>=8.5&&!b.cup))||brews[0]||null;
+}
 function grindStart(bean,methodId){
   if(!bean||!methodId)return null;
-  const eerder=state.brews.filter(x=>x.method===methodId&&x.grind&&x.beanId)
+  const grinder=knownBrewGrinder(methodId);
+  const eerder=state.brews.filter(x=>grinder&&x.grinder===grinder&&x.method===methodId&&x.grind&&x.grindMeasured!==false&&x.beanId)
     .sort((a,b)=>b.ts-a.ts);
   const bonenVan=id=>state.beans.find(y=>y.id===id);
   const zelfde=eerder.find(x=>{
     const o=bonenVan(x.beanId);if(!o||o.id===bean.id)return false;
-    return (o.process||'').toLowerCase().slice(0,4)===(bean.process||'').toLowerCase().slice(0,4)
-      && (o.roast||'')===(bean.roast||'') && (o.roast||bean.roast);
+    return !!bean.roast&&o.roast===bean.roast&&!!bean.process&&o.process?.toLowerCase()===bean.process.toLowerCase()&&
+      (!bean.variety||!o.variety||o.variety.toLowerCase()===bean.variety.toLowerCase())&&isDecaf(o)===isDecaf(bean);
   });
-  const eigen=eerder.find(x=>x.beanId===bean.id);
+  const eigen=comparableGrindReference(eerder.filter(x=>x.beanId===bean.id));
   const laatste=eerder[0];
   const d=beanDensity(bean);
   // een dial die je zelf hebt afgetekend gaat voor alles
   const vast=beanDial(bean,methodId);
-  if(vast)return {stand:vast.grind,bron:'vastgelegd',cijfers:dialCijfers(vast),decaf:d.decaf,
+  if(vast&&grinder&&vast.grinder===grinder)return {stand:vast.grind,bron:'vastgelegd',cijfers:dialCijfers(vast),decaf:d.decaf,
     waarom:['hier stond hij goed op '+vast.grind]};
-  // op een andere methode wel afgetekend? dan is dat je ankerpunt
-  const anders=beanDial(bean,null);
-  if(anders&&anders.length){
-    const a=anders[0];
-    return {stand:a.grind,bron:'andere methode',vanaf:(methodById(a.method)||{}).name||a.method,
-      stap:dialOverstap(a.method,methodId),cijfers:dialCijfers(a),decaf:d.decaf,waarom:[]};
-  }
   if(eigen)return {stand:eigen.grind,bron:'deze boon',
     waarom:['je zette hem eerder op '+eigen.grind],decaf:d.decaf};
   if(zelfde){
     const o=bonenVan(zelfde.beanId);
     return {stand:zelfde.grind,bron:'zelfde soort',
-      waarom:['je '+[o.roast,o.process].filter(Boolean).join(' ')+' liep goed op '+zelfde.grind],
+      waarom:['je '+[o.roast,o.process].filter(Boolean).join(' ')+' zette je op '+zelfde.grind],
       decaf:d.decaf};
   }
   if(!laatste)return {stand:null,bron:'niets',score:d.score,waarom:d.redenen.slice(0,2),decaf:d.decaf};
@@ -214,7 +192,6 @@ function grindStap(v){
 function grindStartShort(bean,methodId){
   const g=grindStart(bean,methodId);if(!g)return '';
   if(g.bron==='vastgelegd')return 'staat op '+g.stand;
-  if(g.bron==='andere methode')return g.stap?(g.stand+', '+g.stap):('start '+g.stand);
   if(g.decaf)return 'decaf \u2014 opnieuw afstellen';
   if(g.bron==='deze boon'||g.bron==='zelfde soort')return 'start ' + g.stand;
   if(g.bron==='niets')return g.score>=0.8?'begin eerder fijn':g.score<=-0.8?'begin eerder grof':'';
@@ -228,10 +205,6 @@ function grindStartText(bean,methodId){
   if(g.bron==='vastgelegd')
     return 'je tekende deze boon hier af op '+g.stand+
       (g.cijfers?(' ('+g.cijfers+')'):'')+' \u2014 begin daar.';
-  if(g.bron==='andere methode')
-    return 'je tekende hem af op '+g.vanaf+': '+g.stand+(g.cijfers?(' ('+g.cijfers+')'):'')+
-      (g.stap?(' \u2014 hier ga je daar '+g.stap+' dan.')
-             :' \u2014 begin daar en stel bij.');
   // decaf: een oude stand doorrekenen heeft geen zin, dus dat zeggen we ook zo
   if(g.decaf){
     return (g.stand?('je vorige stand was '+g.stand+', maar '):'')+
@@ -240,11 +213,10 @@ function grindStartText(bean,methodId){
   if(g.bron==='deze boon'||g.bron==='zelfde soort')
     return 'begin op '+g.stand+' \u2014 '+g.waarom[0]+'.';
   if(g.bron==='niets'){
-    const kant=g.score>=0.8?'aan de trage kant, dus eerder fijn beginnen'
-             :g.score<=-0.8?'aan de snelle kant, dus eerder grof beginnen'
-             :'redelijk neutraal';
-    return 'nog niets van gezet. Deze zak is '+kant+
-      (g.waarom.length?(' \u2014 '+g.waarom.join('; ')):'')+'.';
+    const kant=g.score>=0.8?'Een iets fijnere start kan helpen bij deze lichte branding.'
+      :g.score<=-0.8?'Een iets grovere start kan passen bij deze donkere branding.'
+      :'Begin met de gebruikelijke stand voor deze methode op jouw molen.';
+    return 'Geen vergelijkbare meting op deze molen. '+kant+' Stel bij op smaak en gemeten doorloop.';
   }
   const stap=grindStap(g.verschil);
   return 'begin bij je '+g.stand+' van '+g.tegenover+
@@ -269,22 +241,19 @@ const APP_RULES=
 /* Wat de zak zegt over waar je maalstand begint. Deze richtingen mogen nooit
    omgedraaid worden; ze volgen uit hoe snel een boon oplost.               */
 const BEAN_GRIND_RULES=
-  'ZAK LEZEN \u2192 MAALSTAND (niet omkeren):\n'+
-  '- BRANDING weegt het zwaarst. Donkerder gebrand = brozer en beter oplosbaar = loopt sneller = GROVER malen (en koeler zetten). Lichter gebrand = dichter en trager = FIJNER malen en warmer zetten, richting 95-96 graden.\n'+
-  '- PROCES: natural (en anaerobic/carbonic) heeft de zwakste celstructuur en extraheert het snelst -> GROVER. Washed heeft de stevigste structuur en loopt het traagst -> FIJNER. Honey en pulped natural zitten ertussenin.\n'+
-  '- HOOGTE staat voor dichtheid: boven ongeveer 1800 m is de boon hard en traag -> FIJNER. Onder ongeveer 1100 m zachter en sneller -> GROVER.\n'+
-  '- Decaf: het ontcafe\u00efneren tast de celstructuur aan, de boon is brozer en geeft meer fijn stof. Reken een oude stand niet door maar stel opnieuw af, en ga bij verstopping eerst grover.\n'+
-  '- Deze drie zijn een STARTPUNT, geen voorspelling. Heeft de gebruiker een gemeten stand van dezelfde boon of van een vergelijkbare zak, dan gaat die altijd voor.\n'+
-  '- Noem hooguit twee redenen, en zeg er altijd bij dat het een startpunt is.';
+  'MAALSTAND: Lichte branding is vaak minder makkelijk te extraheren; iets fijner is een mogelijk startpunt. Donkere branding kan grover verdragen. '+
+  'Washed, natural en groeihoogte voorspellen de doorloopsnelheid niet. Versheid is context, geen vaste richting. '+
+  'Gebruik metingen van dezelfde boon, methode, molen en vergelijkbare dosis. Zet standen nooit om tussen molens. '+
+  'Bij een gemeten te trage doorloop is grover de eerste maalcorrectie. Stel decaf opnieuw af.';
 /* Extra regels voor het gietschema, want daar gaat een model het snelst de mist
    in: gewichten die niet oplopen of een schema zonder doorloop. */
 const SCHEMA_RULES=
   'SCHEMA-REGELS:\n'+
-  '- De eerste stap staat op 0:00 en is de bloom: 2 tot 3 keer de dose aan water, en 30 tot 45 seconden voordat de volgende giet komt.\n'+
+  '- Begin op 0:00. Bij een doorloopfilter kan een bloom nuttig zijn; volg bij AeroPress en andere immersiemethodes het eigen recept.\n'+
   '- t loopt altijd op.\n'+
   '- g is het TOTAAL aan water dat er n\u00e1 die stap in zit, dus cumulatief en altijd hoger dan de vorige; de laatste gietstap is exact het eindgewicht.\n'+
   '- Laat g weg bij een stap waarbij je niet giet (swirl, roer, wacht, pers, doorloop).\n'+
-  '- Sluit altijd af met een doorloop-stap zonder g.\n'+
+  '- Bij een dripper eindigt het schema met doorlopen; bij immersie met persen of uitschenken.\n'+
   '- Vier tot zeven stappen. Elke instructie is \u00e9\u00e9n zin van hoogstens twaalf woorden.';
 /* En voor het uitlezen van een zak: overschrijven wat er staat, niet aanvullen
    met wat je hoopt dat er staat. */
@@ -304,11 +273,14 @@ function beanPromptBlock(bean){
   if(bean.fam)stukken.push('op de zak staat: '+(bean.fam==='both'?'omni (espresso \u00e9n filter)':bean.fam+'branding'));
   if(bean.roast)stukken.push('branding '+bean.roast);
   if(bean.process)stukken.push('proces '+bean.process);
+  if(bean.variety)stukken.push('variëteit '+bean.variety);
   if(altitudeOf(bean))stukken.push(altitudeOf(bean)+' m');
-  if(bean.dialIn&&bean.dialIn.grind)stukken.push('eerder gebruikte maalstand '+bean.dialIn.grind+' bij '+(methodById(bean.dialIn.method)||{}).name);
+  const advice=matchingDialAdvice(bean,formMethod);
+  if(advice?.grind)stukken.push('eerdere AI-suggestie op deze molen: '+advice.grind);
   // wat je zelf hebt afgetekend weegt zwaarder dan elke vuistregel
-  const vast=beanDial(bean,null);
-  if(vast)stukken.push('door jou afgetekend: '+vast.map(d=>
+  const grinder=knownBrewGrinder(formMethod);
+  const vast=beanDial(bean,null)?.filter(d=>grinder&&d.grinder===grinder&&d.method===formMethod);
+  if(vast?.length)stukken.push('door jou afgetekend: '+vast.map(d=>
     ((methodById(d.method)||{}).name||d.method)+' op maalstand '+d.grind+
     (dialCijfers(d)?(' ('+dialCijfers(d)+')'):'')).join(', '));
   let uit=stukken.length?('\nOver deze boon: '+stukken.join('; ')+'.'):'';
@@ -319,12 +291,12 @@ function beanPromptBlock(bean){
 // vaste filterregels die de AI overal meekrijgt (spiegelbeeld van ESPRESSO_RULES)
 const FILTER_RULES=
   'FILTER-REGELS (niet omkeren):\n'+
-  '- FIJNER malen = meer weerstand = TRAGER doorlopen = MEER extractie (minder zuur, meer body; te ver = bitter en droog).\n'+
+  '- Bij doorloopfilter verhoogt fijner malen doorgaans de weerstand en vertraagt het de doorloop. Meer oppervlak kan extractie verhogen; verstopping en ongelijkmatig gieten kunnen dat omkeren. Bij immersie telt contacttijd en smaak.\n'+
   '- GROVER malen = minder weerstand = SNELLER doorlopen = MINDER extractie (zuur, dun, zoutig).\n'+
   '- De RATIO bepaalt de STERKTE, de MALING bepaalt de EXTRACTIE. Slap maar niet bitter -> minder water of meer koffie. Zuur of bitter -> aan de maling draaien, niet aan de ratio.\n'+
   '- Beoordeel met de totale tijd en met de doorlooptijd (vanaf de laatste giet tot het bed droogvalt), niet met de tijd alleen.\n'+
   '- Te snel doorgelopen en zuur/dun -> FIJNER. Te traag of verstopt en bitter/droog -> GROVER, en minder roeren of van lager gieten.\n'+
-  '- Een krater of een droge rand in het bed is een GIETfout, geen maalfout: corrigeer eerst het gieten.\n'+
+  '- Ongelijkmatige doorloop, een krater of een droge rand zijn aanleiding om giettechniek en verdeling te controleren.\n'+
   '- Bloom hoort ongeveer 2 tot 3 keer de dose te zijn en 30 tot 45 seconden te duren. Hoe verser de boon, hoe meer CO2, hoe ruimer en langer de bloom.\n'+
   '- Temperatuur is de fijnafstelling: koeler = minder extractie, warmer = meer.\n'+
   '- Verander één ding tegelijk.';
@@ -526,10 +498,11 @@ function schaalGrammen(t,s){
     Math.round(parseFloat(String(n).replace(',','.'))*s)+' '+e);
 }
 // ratio: optioneel, de verhouding die je zelf in het formulier zette; anders die van het recept
-function recipeSteps(r,dose,hendels,ratio){
+function recipeSteps(r,dose,hendels,ratio,waterDecimal=false){
   if(!r)return [];
-  const water=Math.round((dose||r.dose)*(ratio>0?ratio:r.ratio));
-  const basis=Math.round((r.dose||dose||1)*r.ratio);   // waar de tekst voor geschreven is
+  const grams=(r.inlineSchedule||waterDecimal)?value=>Math.round(value*10)/10:Math.round;
+  const water=grams((dose||r.dose)*(ratio>0?ratio:r.ratio));
+  const basis=grams((r.dose||dose||1)*r.ratio);   // waar de tekst voor geschreven is
   const schaal=basis?water/basis:1;
   let st=(Array.isArray(r.stappen)?r.stappen:[]).map(x=>Object.assign({},x,{d:schaalGrammen(x.d,schaal)}));
   if(r.hendels&&hendels){
@@ -541,9 +514,13 @@ function recipeSteps(r,dose,hendels,ratio){
     const sterk=Math.max(0,Math.min(1,hendels.sterk==null?0.5:hendels.sterk));
     if(sterk<0.5){ st=st.filter(x=>x!==st[3]); st[2].p=0.70; st[3].p=1.00; }
   }
-  return st.map(x=>Object.assign({},x,{g:x.p?Math.round(water*x.p):0, water}));
+  return st.map(x=>Object.assign({},x,{g:x.p?grams(water*x.p):0, water}));
 }
 const TINTS=['--espresso','--aeropress','--v60','--chemex','--perculator'];
+function brewMethodTint(method){
+  const tint=method?.tint||DEFAULT_METHODS.find(item=>item.id===method?.id)?.tint;
+  return TINTS.includes(tint)?tint:'--card';
+}
 // ingebouwde tekeningen om uit te kiezen per methode-soort
 const IMG_LIBRARY={
   espresso:[

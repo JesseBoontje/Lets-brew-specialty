@@ -1,6 +1,5 @@
 const{test,expect}=require('@playwright/test');
-// Kleine punten (26-11): randen volgen een tekstwijziging; met volgen en feed aan staat Learn in de balk
-// en Settings als tandwiel op Home (na live 1), en een volgverzoek is een rustige regel op Home.
+// Getekende randen, de mobiele onderbalk en de regels voor volgverzoeken.
 async function open(page){
  await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
  await page.goto('/',{waitUntil:'domcontentloaded'});
@@ -26,7 +25,7 @@ test('without social: Learn stays in the tab bar, nothing new on Home',async({pa
  await expect(page.locator('#volg-melding')).toBeHidden();
 });
 
-test('with social and signed in: Home, Beans, Brews, Feed, Learn; Settings as the gear on Home; a follow request as a quiet line',async({page})=>{
+test('with social signed in: six tabs including Settings fit on a narrow screen; Home shows follow requests',async({page})=>{
  const me={profile:{handle:'jesse',name:'',visibility:'private',counts:{}},requests:[{handle:'sanne'}],followers:[],following:[],blocked:[]};
  await page.route('**/api/**',r=>{
   const u=r.request().url();
@@ -39,25 +38,29 @@ test('with social and signed in: Home, Beans, Brews, Feed, Learn; Settings as th
  await page.evaluate(()=>{state.features=state.features||{};state.features.account=true;state.features.social=true;state.sync=state.sync||{};state.sync.user={handle:'jesse',visibility:'private'};state.sync.last=Date.now();go('beans');go('home');});
  await expect(page.locator('#volg-melding')).toBeVisible();
  await expect(page.locator('#volg-melding')).toHaveText('sanne wants to follow you');
- expect(await zichtbareTabs(page)).toEqual(['Home','Beans','Brews','Feed','Learn']);
+ expect(await zichtbareTabs(page)).toEqual(['Home','Beans','Brews','Feed','Learn','Settings']);
  // geen Learn-kaart meer op Home; Learn zit weer in de balk
  await expect(page.locator('#home-learn')).toBeHidden();
  await page.locator('#nav [data-p="learn"]').click();
  await expect(page.locator('#page-learn')).toBeVisible();
  await expect(page.locator('#nav [data-p="learn"]')).toHaveClass(/on/);
- // Settings: het getekende tandwiel rechtsboven op Home
  await page.evaluate(()=>go('home'));
- const tandwiel=page.locator('#home-settings');
+ await page.setViewportSize({width:320,height:700});
+ const tandwiel=page.getByRole('button',{name:'Settings',exact:true});
  await expect(tandwiel).toBeVisible();
+ await expect(page.locator('#home-settings')).toHaveCount(0);
  const tb=await tandwiel.boundingBox();
- expect(tb.width).toBeGreaterThanOrEqual(44);expect(tb.x+tb.width).toBeGreaterThan(330);expect(tb.y).toBeLessThan(60);
+ expect(tb.width).toBeGreaterThanOrEqual(44);
+ expect(tb.height).toBeGreaterThanOrEqual(44);
+ expect(tb.x+tb.width).toBeLessThanOrEqual(320);
  expect(await tandwiel.locator('circle,rect,ellipse').count()).toBe(0);
- await tandwiel.click();
+ await tandwiel.tap();
  await expect(page.locator('#page-profile')).toBeVisible();
- // social uit: Settings terug in de balk, tandwiel weg
+ await expect(tandwiel).toHaveClass(/on/);
+ // Settings blijft op dezelfde plek in de balk wanneer Feed uit gaat.
  await page.evaluate(()=>{toggleFeature('social');go('home');});
  expect(await zichtbareTabs(page)).toEqual(['Home','Beans','Brews','Learn','Settings']);
- await expect(page.locator('#home-settings')).toBeHidden();
+ await expect(tandwiel).toBeVisible();
  await page.evaluate(()=>{toggleFeature('social');go('home');});
  // de regel leidt naar je profiel in Settings, en de grote kaart telt het verzoek
  await page.evaluate(()=>go('home'));

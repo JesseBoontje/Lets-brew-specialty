@@ -51,7 +51,7 @@
 
   <!-- HOME -->
   <div id="page-home" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
-    <div class="statusbar"><span>▤ ◗ ▮</span><button type="button" class="home-set" id="home-settings" aria-label="Settings" style="display:none" onclick="go('profile')"><svg viewBox="0 0 24 24" class="acic" aria-hidden="true"><path d="M15.1 6.7 Q17.5 8.5 18.1 11.5 Q18.1 14.5 16.0 16.7 Q13.4 18.4 10.4 17.9 Q7.6 16.8 6.2 14.1 Q5.5 11.1 7.0 8.5 Q9.0 6.2 12.0 5.9 Q15.0 6.2 17.0 8.5"/><path d="M9.7 11.1 Q10.3 9.8 11.7 9.5 Q13.2 9.5 14.1 10.7 Q14.8 12.0 14.1 13.3 Q13.2 14.5 11.7 14.5 Q10.3 14.2 9.7 12.9 Q9.3 11.4 10.2 10.3"/><path d="M18.5 12.9 Q20 13.2 21.4 13.8 M16.0 17.3 Q16.8 18.6 17.4 20.0 M11.1 18.5 Q10.6 19.9 10.2 21.4 M6.7 16.0 Q5.3 16.6 4.0 17.4 M5.5 11.1 Q4 10.7 2.6 10.2 M8.0 6.7 Q7.2 5.4 6.6 4.0 M12.9 5.5 Q13.4 4 13.8 2.6 M17.3 8.0 Q18.7 7.2 20.0 6.6"/></svg></button></div>
+    <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
       <h1 class="title hand" id="home-greeting">hi there</h1>
       <div class="subtitle">what are we brewing today?</div>
@@ -91,45 +91,48 @@
     <div class="screen">
       <div class="form-head"><div class="h hand" id="form-title">new brew</div><button onclick="cancelForm()">Cancel</button></div>
 
-      <div class="field"><label>title (optional)</label><input id="f-title" placeholder="e.g. sunday morning v60" maxlength="60"></div>
-
       <div class="field"><label>method</label>
         <div class="method-pick" id="form-methods"></div></div>
+      <div class="field"><label for="f-title">title (optional)</label><input id="f-title" placeholder="e.g. morning coffee" maxlength="60"></div>
 
-      <div class="field" id="fb-beans"><label>beans</label>
-        <div class="link-pick" id="form-beans"></div></div>
+      <details class="pcard sketch soft brew-section" id="pcard-bean">
+        <summary class="pc-head"><span class="pc-n hand">bean</span><span class="pc-sum" id="sum-bean"></span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+          <div class="link-pick" id="form-beans"></div>
+          <div class="pc-bloom" id="pc-bloom"></div>
+          <div class="start-hint" id="pc-start"></div>
+        </div>
+      </details>
 
       <div id="dialin-hint" class="dialin-hint" style="display:none"></div>
 
       <div id="pc-stack" style="display:none">
-        <!-- de boon staat vooraan: daaruit volgt de rest van de opzet -->
-        <div class="pcard sketch soft" id="pcard-bean">
-          <button type="button" class="pc-head" onclick="cardToggle('bean')">
-            <span class="pc-n hand">bean</span><span class="pc-sum" id="sum-bean"></span>
-            <span class="pc-arr">&rsaquo;</span></button>
-          <div class="pc-body" id="pcb-bean">
-            <div class="pc-bloom" id="pc-bloom"></div>
-          <div class="start-hint" id="pc-start"></div>
-          </div>
-        </div>
         <div class="pcard sketch soft" id="pcard-recipe">
           <button type="button" class="pc-head" onclick="cardToggle('recipe')">
-            <span class="pc-n hand">brew idea</span><span class="pc-sum" id="sum-recipe"></span>
+            <span class="pc-n hand">recipe</span><span class="pc-sum" id="sum-recipe"></span>
             <span class="pc-arr">&rsaquo;</span></button>
           <div class="pc-body" id="pcb-recipe">
             <div class="link-pick" id="pc-pick"></div>
-            <div class="pc-naam hand" id="pc-naam"></div>
-            <div class="pc-over" id="pc-over"></div>
-            <div class="pc-links" id="pc-links"></div>
-            <div id="pc-levers"></div>
+            <div data-brew-goal="pc"></div>
+            <div id="pc-amounts"></div>
+            <div id="pc-setup"></div>
+            <div data-brew-tools="pc"></div>
+            <div class="pc-schedule-heading">
+              <h2 class="hand">schedule</h2>
+              <button type="button" id="pc-ai" class="lp" onclick="pourFillWithAI()">Fill with AI</button>
+            </div>
+            <p class="fx-note" id="pc-schema-hint">Times start at 0:00. Water per step is the total on the scale so far.</p>
+            <p id="pc-schema-status" class="fx-note" role="status" hidden></p>
             <div id="pc-schema"></div>
+            <div class="pc-schedule-actions">
+              <button type="button" class="lp" id="pc-add-step" onclick="pourAddStep()">＋ add step</button>
+              <button type="button" class="lp" id="pc-clear-steps" onclick="pourClearSteps()">clear steps</button>
+            </div>
+            <details id="pc-adjustments" class="pc-adjustments" hidden>
+              <summary>recipe adjustments</summary>
+              <div id="pc-levers"></div>
+            </details>
           </div>
-        </div>
-        <div class="pcard sketch soft" id="pcard-gear">
-          <button type="button" class="pc-head" onclick="cardToggle('gear')">
-            <span class="pc-n hand">gear</span><span class="pc-sum" id="sum-gear"></span>
-            <span class="pc-arr">&rsaquo;</span></button>
-          <div class="pc-body" id="pcb-gear"></div>
         </div>
         <div class="pcard sketch" id="pcard-pour">
           <button type="button" class="pc-head" onclick="cardToggle('pour')">
@@ -137,11 +140,12 @@
             <span class="pc-arr">&rsaquo;</span></button>
           <div class="pc-body" id="pcb-pour">
             <div id="pc-art"></div>
-            <div class="pc-clockrow" id="pc-clock">
-              <div><span class="pc-time hand" id="pc-time">0:00</span><div class="pc-of" id="pc-of"></div></div>
-              <button type="button" class="e61-btn" id="pc-btn" onclick="pourToggle()">start</button>
+            <div class="coach-clock" id="pc-clock">
+              <span class="pc-time hand" id="pc-time">0:00</span><div class="pc-of" id="pc-of"></div>
             </div>
-            <div id="pc-steps"></div>
+            <div id="pc-timeline"></div>
+            <button type="button" class="e61-btn coach-start" id="pc-btn" onclick="pourToggle()">start</button>
+            <details class="coach-all-steps" open><summary>all steps</summary><div id="pc-steps"></div></details>
             <div class="set-d" id="pc-note" style="margin-top:8px;font-size:14px">the recipe runs with the clock. Off schedule? Tap the step when you actually do it and the rest shifts with you. Stop when the bed runs dry.</div>
           </div>
         </div>
@@ -149,13 +153,21 @@
           <button type="button" class="pc-head" onclick="cardToggle('log')">
             <span class="pc-n hand">how was it</span><span class="pc-sum" id="sum-log"></span>
             <span class="pc-arr">&rsaquo;</span></button>
-          <div class="pc-body" id="pcb-log"></div>
+          <div class="pc-body" id="pcb-log"><div data-brew-feedback="pc"></div></div>
         </div>
       </div>
 
+      <details class="pcard sketch soft" id="fb-compact" hidden>
+        <summary class="pc-head"><span class="pc-n hand">brew steps</span><span class="pc-sum" id="compact-recipe"></span></summary>
+        <div class="compact-brew-body">
+          <div data-brew-goal="compact"></div>
+          <div data-brew-tools="compact"></div>
+          <ol class="compact-brew-steps" id="compact-steps"></ol>
+        </div>
+      </details>
       <div class="field-row" id="fb-doserow">
-        <div class="field"><label>dose (g)</label><input id="f-dose" type="number" inputmode="decimal" step="0.1" oninput="calc('dose');vulBloomAuto();pourRecalc()"></div>
-        <div class="field"><label id="f-yield-label">yield (g)</label><input id="f-yield" type="number" inputmode="decimal" step="0.1" oninput="calc('yield');pourEigenRatio('yield')"></div>
+        <div class="field" id="fb-dose"><label for="f-dose" id="f-dose-label">dose (g)</label><input id="f-dose" type="number" inputmode="decimal" step="0.1" oninput="calc('dose');vulBloomAuto();pourRecalc()"></div>
+        <div class="field"><label for="f-yield" id="f-yield-label">yield (g)</label><input id="f-yield" type="number" inputmode="decimal" step="0.1" oninput="calc('yield');pourEigenRatio('yield')"></div>
       </div>
       <div class="ratio-row" id="fb-ratio">
         <span class="ratio-lbl">ratio 1:</span>
@@ -185,20 +197,41 @@
         <div class="cup-pick" id="f-cup"></div>
         <div class="fx-note">one tap — the compass turns it into a single next step</div></div>
 
-      <div class="field" id="filter-gear" style="display:none"><label id="f-gear-lbl">brewer &amp; grinder</label>
+      <details class="field brew-gear-options" id="filter-gear" style="display:none">
+        <summary id="f-gear-lbl">brewer &amp; grinder</summary>
         <input id="f-brewer" placeholder="brewer, e.g. Hario V60 02">
         <div class="link-pick" id="f-gearchips"></div>
-        <div class="fx-note" style="margin-top:10px">which grinder did you dial?</div>
+        <div class="fx-note" id="f-molen-vraag" style="margin-top:10px">which grinder did you dial?</div>
         <div class="link-pick" id="f-molens"></div>
         <div class="fx-note" id="f-molen-note"></div>
-      </div>
+      </details>
 
-      <div class="field" id="fb-grind"><label>grind (setting)</label><input id="f-grind" placeholder="e.g. 1.3 or medium-fine">
-        <div class="fx-note" id="f-grind-note" style="display:none"></div></div>
+      <div class="field" id="fb-grind"><label for="f-grind">planned grind</label><input id="f-grind" placeholder="e.g. 1.3 or medium-fine" oninput="cardSummaries()">
+        <div class="fx-note" id="f-grind-note" style="display:none"></div>
+        <div id="f-grind-reference" class="fx-note"></div></div>
 
       <div class="field" id="prep-field" style="display:none"><label>Puck prep &amp; machine settings</label>
         <div id="prep-list"></div>
         <button class="profile-btn" onclick="addPrepItem()" style="margin-top:4px">＋ own step</button>
+      </div>
+
+      <details class="pcard sketch brew-section" id="compact-coach" hidden open>
+        <summary class="pc-head"><span class="pc-n hand">brew timer</span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+          <div class="coach-art" id="compact-art"></div>
+          <div class="coach-clock"><span class="hand" id="compact-time">0:00</span></div>
+          <div id="compact-timeline"></div>
+          <button class="e61-btn coach-start" type="button" id="compact-start" onclick="toggleCompactClock()">start</button>
+        </div>
+      </details>
+      <details class="pcard sketch soft brew-section" id="compact-log">
+        <summary class="pc-head"><span class="pc-n hand">how was it</span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+          <div data-brew-feedback="compact"></div>
+      <div class="field" id="fb-grind-used">
+        <label for="f-grind-used">grind used</label>
+        <input id="f-grind-used" placeholder="The setting you actually used" oninput="cardSummaries()">
+        <button type="button" class="lp" id="f-grind-confirm" hidden onclick="recordPlannedFilterGrind()">Use planned setting</button>
       </div>
 
       <div class="field" id="fb-score"><label>score</label>
@@ -216,7 +249,9 @@
         <button class="profile-btn" onclick="addCustomField()" style="margin-top:4px">＋ add custom field</button>
       </div>
 
-      <button class="save-btn" onclick="saveBrew()">save brew</button>
+        </div>
+      </details>
+      <button class="save-btn" id="f-save" onclick="saveBrew()">save brew</button>
     </div>
   </div>
 
@@ -224,102 +259,48 @@
   <div id="page-dialin" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
-      <div class="form-head"><div class="h hand">Dial in</div><button onclick="cancelForm()">Cancel</button></div>
-      <div class="subtitle" id="di-sub">work towards your espresso shot</div>
+      <div class="form-head"><div class="h hand">new brew</div><button onclick="cancelForm()">Cancel</button></div>
 
-      <div class="field"><label>beans</label><div class="link-pick" id="di-beans"></div></div>
-      <div class="start-hint" id="di-start"></div>
+      <div class="field"><label>method</label><div class="method-pick" id="di-methods"></div></div>
+      <div class="field"><label for="di-title">title (optional)</label><input id="di-title" placeholder="e.g. morning coffee" maxlength="60"></div>
 
-      <div class="di-goal sketch" id="di-goal"></div>
-
-      <div class="di-card sketch soft" id="di-clock-card">
-        <div class="di-lbl hand">Shot timer</div>
-        <div class="e61-box" id="e61" onclick="e61Toggle()">
-          <svg viewBox="0 0 240 236">
-            <defs><clipPath id="e61-cupclip">
-              <path d="M99 181 Q120 177 141 181 Q139 202 130 210 Q120 214 110 210 Q101 202 99 181 Z"/>
-            </clipPath></defs>
-
-            <!-- losse pen: elke rand is een eigen streek die voorbij de hoek doorschiet -->
-            <path d="M64 21 Q120 9 176.5 16"/>
-            <path d="M172.5 13.5 Q169 26 163.5 39"/>
-            <path d="M168.5 35 Q120 43.5 70 32"/>
-            <path d="M75.5 37 Q70 25 65.5 16.5"/>
-            <path class="e61-b" d="M68.5 18 Q120 14 172 20.5"/>
-            <path class="e61-b" d="M169 18 Q166 27.5 162 35.5"/>
-            <path class="e61-b" d="M165 32 Q120 39 74.5 36"/>
-            <path class="e61-b" d="M72 31.5 Q69.5 24 67 19"/>
-
-            <path d="M97.5 28.5 Q95 42 92.5 57.5"/>
-            <path class="e61-b" d="M99.5 33 Q97.5 43 96 54"/>
-            <path d="M143 29 Q145.5 42 148 57"/>
-            <path class="e61-b" d="M141 34 Q143.5 44 145 53.5"/>
-
-            <path d="M87.5 45.5 Q77.5 80 82 100.5 Q86 112.5 96 118.5"/>
-            <path d="M152.5 46.5 Q162.5 80 158 100 Q154 113 144 119"/>
-            <path d="M79.5 52.5 Q120 43.5 160.5 53.5"/>
-            <path d="M88 112.5 Q120 124 152.5 111.5"/>
-            <path class="e61-b" d="M85 51 Q80.5 82 84 100 Q88 110 95 115"/>
-            <path class="e61-b" d="M155 52 Q159.5 82 156 99.5 Q152 110 145 115.5"/>
-            <path class="e61-b" d="M84 55.5 Q120 48.5 156.5 56"/>
-            <path class="e61-b" d="M91 110 Q120 119.5 149 109.5"/>
-
-            <path d="M129.5 78.5 Q131 91 118 93.5 Q105.5 93 105 81.5 Q105.5 70 118.5 70 Q128 70.5 129.5 78 Q130 82.5 128 88" opacity="0.62"/>
-            <path class="e61-b" d="M126.5 81.5 Q127 89.5 118.5 91 Q109.5 90.5 108.5 82 Q109 74.5 117.5 74 Q125 74.5 126.5 81" opacity="0.62"/>
-
-            <path d="M87 113.5 Q120 129.5 153 114"/>
-            <path d="M149.5 116.5 Q147 128 143 141.5"/>
-            <path d="M146.5 137 Q120 146 92.5 134.5"/>
-            <path d="M97 139.5 Q93.5 127 90 115"/>
-            <path class="e61-b" d="M92.5 118 Q120 126 148 117.5"/>
-            <path class="e61-b" d="M146 120 Q144 129 141.5 136.5"/>
-            <path class="e61-b" d="M143.5 134.5 Q120 141.5 97.5 133"/>
-            <path class="e61-b" d="M100 135 Q97 127 94.5 119.5"/>
-
-            <path d="M143.5 120.5 Q188 126 207.5 139 Q214.5 145 204.5 154.5" stroke-width="2.2"/>
-            <path class="e61-b" d="M150 127.5 Q184 132.5 201 142.5 Q207.5 147 202 150.5"/>
-
-            <path d="M111.5 137.5 Q108 148 104 158"/>
-            <path class="e61-b" d="M113.5 143 Q111 149 108.5 154.5"/>
-            <path d="M128.5 137.5 Q132 148 136 158"/>
-            <path class="e61-b" d="M126.5 143 Q129 149 131.5 154.5"/>
-
-            <g id="e61-lever">
-              <path d="M153.5 53 Q177 87 200.5 122.5" stroke-width="2.2"/>
-              <path class="e61-b" d="M160.5 60.5 Q179 89 194 115.5"/>
-              <path d="M207 120 Q208.5 129.5 199 131 Q189.5 130 189 122 Q189.5 114 198.5 113.5 Q206 114 207.5 120.5 Q208 123 206.5 126"/>
-            </g>
-
-            <g class="e61-stream">
-              <path d="M106 155 Q109 168 116 183"/>
-              <path d="M134 155 Q131 168 124 183"/>
-            </g>
-
-            <rect id="e61-fill" x="96" y="214" width="48" height="0" clip-path="url(#e61-cupclip)"/>
-            <rect id="e61-crema" x="96" y="214" width="48" height="0" clip-path="url(#e61-cupclip)"/>
-
-            <path d="M91 175.5 Q120 169.5 149 177"/>
-            <path d="M146 173.5 Q142.5 200 132 215"/>
-            <path d="M134.5 210 Q120 219.5 105.5 210"/>
-            <path d="M109 214 Q97.5 201 93.5 174.5"/>
-            <path class="e61-b" d="M97.5 180 Q120 176 143 181"/>
-            <path class="e61-b" d="M141.5 178 Q139.5 200 130 210.5"/>
-            <path class="e61-b" d="M131.5 208 Q120 214.5 108.5 208.5"/>
-            <path class="e61-b" d="M110.5 210 Q100.5 200 98 179"/>
-
-            <path d="M141 181.5 Q162.5 179 164 192.5 Q165 206.5 140.5 207"/>
-            <path class="e61-b" d="M144.5 187 Q157 185.5 158 192.5 Q158.5 200.5 146 202"/>
-
-            <path d="M77.5 216.5 Q120 229.5 162.5 216" opacity="0.8"/>
-            <path class="e61-b" d="M86 221.5 Q120 229.5 153 220" opacity="0.8"/>
-            <path d="M53 228.5 Q120 239 187 229" opacity="0.34"/>
-            <path class="e61-b" d="M62 232.5 Q120 240 178 232.5" opacity="0.34"/>
-          </svg>
+      <details class="pcard sketch soft brew-section" id="di-bean-card">
+        <summary class="pc-head"><span class="pc-n hand">bean</span><span class="pc-sum" id="di-bean-summary"></span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+          <div class="link-pick" id="di-beans"></div>
+          <div class="start-hint" id="di-start"></div>
         </div>
-        <div class="e61-row">
-          <div><span class="e61-time hand" id="e61-time" style="font-size:30px;white-space:nowrap">shot clock</span><div class="e61-tgt" id="e61-tgt"></div></div>
-          <button type="button" class="e61-btn" id="e61-btn" onclick="event.stopPropagation();e61Toggle()">open</button>
+      </details>
+
+      <details class="pcard sketch soft brew-section" id="di-idea-card">
+        <summary class="pc-head"><span class="pc-n hand">recipe</span><span class="pc-sum" id="di-idea-summary"></span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+          <div data-brew-goal="di"></div>
+          <div class="di-goal" id="di-goal"></div>
+          <details class="brew-gear-options">
+            <summary>Puck prep &amp; machine settings</summary>
+            <div class="fx-note" id="di-gear" hidden></div>
+            <div class="field" id="di-grinder-field" hidden><label for="di-grinder">grinder for this shot</label><select id="di-grinder" onchange="diGrinder=this.value;renderDiBeans();renderDiGoal();diAdvice()"></select></div>
+            <div id="di-prep-list"></div>
+            <button type="button" class="profile-btn" onclick="addPrepItem()">＋ own step</button>
+          </details>
+          <div data-brew-tools="di"></div>
+          <div class="field" id="di-plan-field">
+            <label for="di-plan">schedule</label>
+            <textarea id="di-plan" rows="4" placeholder="One step per line" maxlength="1800" oninput="editEspressoSchedule(this.value)"></textarea>
+          </div>
         </div>
+      </details>
+
+      <details class="pcard sketch brew-section" id="di-clock-card" open>
+        <summary class="pc-head"><span class="pc-n hand">shot timer</span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
+        <div class="e61-box" id="e61" onclick="e61Toggle()"></div>
+        <div class="coach-clock">
+          <span class="e61-time hand" id="e61-time">0:00</span><div class="e61-tgt" id="e61-tgt"></div>
+        </div>
+        <div id="di-timeline"></div>
+        <button type="button" class="e61-btn coach-start" id="e61-btn" onclick="event.stopPropagation();e61Toggle()">start</button>
         <div class="set-d" style="margin-top:8px;font-size:14px">full screen: pre-infusion, rest and full pressure, with a tare box for your parts. Only full pressure counts for the target; the time is filled in below and stays editable.</div>
         <div id="voice-row" style="display:none;margin-top:8px">
           <div class="field-row voice-row">
@@ -329,31 +310,30 @@
           </div>
           <div class="set-d" id="e61-live" style="font-size:14px"></div>
         </div>
-      </div>
+        </div>
+      </details>
 
-      <div class="di-card sketch soft">
-        <div class="di-lbl hand">your shot</div>
+      <details class="pcard sketch soft brew-section" id="di-log" open>
+        <summary class="pc-head"><span class="pc-n hand">how was it</span><span class="pc-arr">&rsaquo;</span></summary>
+        <div class="pc-body">
         <div class="field-row">
-          <div class="field"><label>dose in (g)</label><input id="di-dose" type="number" inputmode="decimal" step="0.1"></div>
-          <div class="field"><label>yield out (g)</label><input id="di-yield" type="number" inputmode="decimal" step="0.1"></div>
+          <div class="field"><label>dose in (g)</label><input id="di-dose" oninput="diAdvice()" type="number" inputmode="decimal" step="0.1"></div>
+          <div class="field"><label>yield out (g)</label><input id="di-yield" oninput="diYieldMeasured=!!this.value;diAdvice()" type="number" inputmode="decimal" step="0.1"></div>
         </div>
         <div class="field-row">
-          <div class="field"><label>shot time (m:ss)</label><input id="di-time" placeholder="0:28" inputmode="numeric" oninput="formatTime(this);diAdvice()" onblur="normalizeTime(this);diAdvice()"></div>
+          <div class="field"><label>shot time (m:ss)</label><input id="di-time" placeholder="0:28" inputmode="numeric" oninput="formatTime(this);diAdvice();renderDiClock()" onblur="normalizeTime(this);diAdvice();renderDiClock()"></div>
           <div class="field"><label>grind used</label><input id="di-grind" placeholder="e.g. 7 or -0,5" oninput="diAdvice()"></div>
         </div>
         <div class="di-advice" id="di-advice"></div>
-      </div>
+        <div class="field"><label for="di-taste">taste notes</label><textarea id="di-taste" rows="2" maxlength="1000" placeholder="e.g. sharp first sip, dry finish"></textarea></div>
+        <div data-brew-feedback="di"></div>
+        </div>
+      </details>
 
       <button class="shelf-do" id="di-latteart-link" onclick="go('gallery')" style="display:none">
         <svg viewBox="0 0 24 24" class="acic"><path d="M4.4 5.8 Q12 5.2 19.8 5.6 M19.5 5.1 Q20.1 12 19.6 18.9 M19.9 18.5 Q12 19.1 4.2 18.6 M4.6 19 Q4 12 4.4 5.2"/><path d="M7.7 14.2 Q10 10.4 12.1 12.6 Q14.5 8.9 16.8 13.2" opacity="0.8"/><path d="M10.3 8.7 Q10.7 10.4 9 10.5 Q7.5 10.4 7.7 8.9 Q8 7.5 9.6 7.7 Q10.3 7.9 10.6 8.4" opacity="0.6"/></svg>
         <span>pouring milk? log it under pouring shapes</span><span class="ll-arr">›</span>
       </button>
-
-      <div class="di-card sketch soft">
-        <div class="di-lbl hand">Puck prep &amp; machine settings</div>
-        <div id="di-prep-list"></div>
-        <button class="profile-btn" onclick="addPrepItem()" style="margin-top:4px">＋ own step</button>
-      </div>
 
       <div class="di-card sketch soft" id="di-journey-card">
         <div class="di-lbl hand">dial-in journey</div>
@@ -372,7 +352,7 @@
   <div id="page-recipe" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>&#9636; &#9689; &#9646;</span></div>
     <div class="screen">
-      <div class="form-head"><div class="h hand" id="rec-title">own brew idea</div><button onclick="cancelRecipe()">Cancel</button></div>
+      <div class="form-head"><div class="h hand" id="rec-title">own recipe</div><button onclick="cancelRecipe()">Cancel</button></div>
       <div class="subtitle">your own pour schedule &mdash; the coach will run it exactly like the built-in ones</div>
 
       <div class="field"><label>name</label><input id="rec-naam" placeholder="e.g. my sunday v60" maxlength="40"></div>
@@ -394,11 +374,11 @@
       <div class="field"><label>grind setting</label>
         <input id="rec-stand" placeholder="on your grinder, e.g. 22 clicks">
         <div class="link-pick" id="rec-molens"></div>
-        <div class="fx-note" id="rec-stand-note">the number you actually dial &mdash; it lands in the brew form when you pick this brew idea</div></div>
+        <div class="fx-note" id="rec-stand-note">the number you actually dial &mdash; it lands in the brew form when you pick this recipe</div></div>
       <div class="field" id="rec-tijd-veld" style="display:none"><label>target shot time (m:ss)</label>
         <input id="rec-tijd" placeholder="0:28" inputmode="numeric" onfocus="recOnthoud()" oninput="formatTime(this)" onblur="normalizeTime(this);recTijd()"></div>
 
-      <div class="field"><label>in one line</label><input id="rec-over" placeholder="what makes this brew idea yours" maxlength="120"></div>
+      <div class="field"><label>in one line</label><input id="rec-over" placeholder="what makes this recipe yours" maxlength="120"></div>
 
       <button class="recipe-btn ai-only hidden" id="rec-ai" onclick="aiRecipeSchema()">
         <svg viewBox="0 0 24 24" class="acic btn-svg"><path d="M11.6 4.2 Q12.7 8.2 13.4 9.9 Q15.2 10.7 19.8 11.3 Q15 12.6 13.1 13.4 Q12.4 15.4 11.8 20.8 Q11.2 15 10.6 13.1 Q8.6 12.4 4.2 11.6 Q9.1 10.3 10.9 9.6 Q11.6 7.6 12.3 3.4"/><path d="M18.4 4.4 Q18.9 5.5 19.1 6.1 Q19.9 6.4 21.2 6.5 Q19.6 7.1 18.9 7.4 Q18.6 8.2 18.4 9.4 Q18.1 8 17.9 7.2 Q17 6.9 15.8 6.5 Q17.4 6.1 18.1 5.9 Q18.4 5 18.7 3.8" opacity="0.7"/></svg>
@@ -412,8 +392,8 @@
         <div class="fx-note">leave the gram box empty for a step you do not pour &mdash; a swirl, a wait, the drawdown</div>
       </div>
 
-      <button class="save-btn" onclick="saveRecipe()">save brew idea</button>
-      <button class="profile-btn" id="rec-del" onclick="delRecipe()" style="margin-top:2px;display:none">delete this brew idea</button>
+      <button class="save-btn" onclick="saveRecipe()">save recipe</button>
+      <button class="profile-btn" id="rec-del" onclick="delRecipe()" style="margin-top:2px;display:none">delete this recipe</button>
     </div>
   </div>
 
@@ -487,7 +467,7 @@
   <div id="page-beanform" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
-      <div class="form-head"><div class="h hand" id="beanform-title">New Bean</div><button onclick="beanFormWeg()">Cancel</button></div>
+      <div class="form-head"><div class="h hand" id="beanform-title">New Bean</div><button onclick="beanFormWeg()">Back</button></div>
       <div class="field"><label>Where does it go?</label>
         <div class="bp-chips" id="b-mode"></div>
         <div class="fx-note" id="b-mode-uitleg"></div></div>
@@ -503,6 +483,11 @@
       <div id="enrich-row" class="ai-only" style="display:none;margin-bottom:10px">
         <button class="recipe-btn" onclick="enrichBean()"><svg viewBox="0 0 24 24" class="acic btn-svg"><path d="M11.6 4.2 Q12.7 8.2 13.4 9.9 Q15.2 10.7 19.8 11.3 Q15 12.6 13.1 13.4 Q12.4 15.4 11.8 20.8 Q11.2 15 10.6 13.1 Q8.6 12.4 4.2 11.6 Q9.1 10.3 10.9 9.6 Q11.6 7.6 12.3 3.4"/><path d="M18.4 4.4 Q18.9 5.5 19.1 6.1 Q19.9 6.4 21.2 6.5 Q19.6 7.1 18.9 7.4 Q18.6 8.2 18.4 9.4 Q18.1 8 17.9 7.2 Q17 6.9 15.8 6.5 Q17.4 6.1 18.1 5.9 Q18.4 5 18.7 3.8" opacity="0.7"/></svg> enrich with more info</button>
       </div>
+
+      <div class="field"><label for="b-url">website / link to bean</label>
+        <input id="b-url" type="url" inputmode="url" placeholder="https://..." onchange="beanUitLink()">
+        <button type="button" class="mini-btn" onclick="fillSearchLink()"><svg viewBox="0 0 24 24" class="acic btn-svg"><path d="M9.7 7.7 Q11.7 5.2 14.1 5.2 Q17.2 4.9 18.8 7.6 Q20.1 10.1 18.1 12.3 Q16.5 14.1 14.1 14.4 M14.2 16.3 Q12.1 18.8 9.8 18.8 Q6.7 19.1 5.2 16.4 Q3.9 13.9 5.9 11.7 Q7.5 9.9 9.8 9.6"/><path d="M9.2 14.9 Q12 12 15 9.1" opacity="0.6"/></svg> search for this bean (on roaster site)</button>
+        <div class="fx-note ai-only">paste a link and the app fills in the rest, even the spot on the map</div></div>
 
       <div class="field"><label>name</label><input id="b-name" placeholder="e.g. Ethiopia Guji"></div>
       <div class="field"><label>roaster</label><input id="b-roaster" placeholder="e.g. Friedhats"></div>
@@ -521,10 +506,6 @@
         <div class="field"><label>bag size (g)</label><input id="b-bagsize" type="number" inputmode="numeric" placeholder="e.g. 250"></div>
       </div>
       <div class="field"><label>roaster tasting notes</label><textarea id="b-roasternotes" placeholder="as on the bag, e.g. jasmine, peach, black tea"></textarea></div>
-      <div class="field"><label>website / link to bean</label>
-        <input id="b-url" type="url" inputmode="url" placeholder="https://..." onchange="beanUitLink()">
-        <button type="button" class="mini-btn" onclick="fillSearchLink()"><svg viewBox="0 0 24 24" class="acic btn-svg"><path d="M9.7 7.7 Q11.7 5.2 14.1 5.2 Q17.2 4.9 18.8 7.6 Q20.1 10.1 18.1 12.3 Q16.5 14.1 14.1 14.4 M14.2 16.3 Q12.1 18.8 9.8 18.8 Q6.7 19.1 5.2 16.4 Q3.9 13.9 5.9 11.7 Q7.5 9.9 9.8 9.6"/><path d="M9.2 14.9 Q12 12 15 9.1" opacity="0.6"/></svg> search for this bean (on roaster site)</button>
-        <div class="fx-note ai-only">paste a link and the app fills in the rest, even the spot on the map</div></div>
       <div class="field"><label>roast level</label>
         <div class="link-pick" id="b-roast"></div></div>
 
@@ -624,11 +605,8 @@
       </div>
 
       <div class="ask-box sketch soft ai-only hidden">
-        <div class="lc-t hand" style="font-size:24px">ask the coffee coach</div>
-        <div class="lc-d" style="margin:4px 0 10px">ask a question about brewing, taste or technique — the coach knows your bean shelf and recent brews and gives tailored advice.</div>
-        <input id="coach-q" placeholder="e.g. which bean is best on my V60?">
-        <button class="recipe-btn" style="margin-top:10px" onclick="askCoach()"><svg viewBox="0 0 24 24" class="acic btn-svg"><path d="M11.6 4.2 Q12.7 8.2 13.4 9.9 Q15.2 10.7 19.8 11.3 Q15 12.6 13.1 13.4 Q12.4 15.4 11.8 20.8 Q11.2 15 10.6 13.1 Q8.6 12.4 4.2 11.6 Q9.1 10.3 10.9 9.6 Q11.6 7.6 12.3 3.4"/><path d="M18.4 4.4 Q18.9 5.5 19.1 6.1 Q19.9 6.4 21.2 6.5 Q19.6 7.1 18.9 7.4 Q18.6 8.2 18.4 9.4 Q18.1 8 17.9 7.2 Q17 6.9 15.8 6.5 Q17.4 6.1 18.1 5.9 Q18.4 5 18.7 3.8" opacity="0.7"/></svg> ask</button>
-        <div id="coach-a"></div>
+        <div class="lc-t hand">Coffee coach</div>
+        <button class="recipe-btn" type="button" data-ws="coach">Find a brew method &amp; recipe</button>
       </div>
     </div>
   </div>
@@ -637,7 +615,7 @@
   <div id="page-learn-barista" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
-      <div class="detail-top"><button onclick="go('learn')">‹</button><div class="h hand">barista skills</div><div style="width:24px"></div></div>
+      <div class="detail-top"><button onclick="goBack('learn')">‹</button><div class="h hand">barista skills</div><div style="width:24px"></div></div>
       <div id="barista-content"></div>
     </div>
   </div>
@@ -646,7 +624,7 @@
   <div id="page-learn-filter" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>&#9636; &#9689; &#9646;</span></div>
     <div class="screen">
-      <div class="detail-top"><button onclick="go('learn')">&lsaquo;</button><div class="h hand">filter skills</div><div style="width:24px"></div></div>
+      <div class="detail-top"><button onclick="goBack('learn')">&lsaquo;</button><div class="h hand">filter skills</div><div style="width:24px"></div></div>
       <div id="filter-content"></div>
     </div>
   </div>
@@ -655,7 +633,7 @@
   <div id="page-learn-academy" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
-      <div class="detail-top"><button onclick="go('learn')">‹</button><div class="h hand">academy</div><div style="width:24px"></div></div>
+      <div class="detail-top"><button onclick="goBack('learn')">‹</button><div class="h hand">academy</div><div style="width:24px"></div></div>
       <div id="academy-content"></div>
     </div>
   </div>
@@ -664,7 +642,7 @@
   <div id="page-learn-latte" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
     <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
-      <div class="detail-top"><button onclick="go('learn')">‹</button><div class="h hand">Latte art &amp; milk</div><div style="width:24px"></div></div>
+      <div class="detail-top"><button onclick="goBack('learn')">‹</button><div class="h hand">Latte art &amp; milk</div><div style="width:24px"></div></div>
       <div id="latte-content"></div>
     </div>
   </div>
@@ -686,7 +664,7 @@
     <div class="statusbar"><span>▤ ◗ ▮</span></div>
     <div class="screen">
       <div class="form-head"><div class="h hand">Cupping</div><button onclick="goBack('learn')">Back</button></div>
-      <div class="subtitle">brew them all the same, taste blind, score first — reveal after.</div>
+      <div class="subtitle">Taste blind or log a past cupping.</div>
       <div id="cupping-body"></div>
     </div>
   </div>
@@ -972,7 +950,11 @@
     <button data-p="feed" id="nav-feed" onclick="go('feed')" style="display:none">
       <span class="ic"><svg viewBox="0 0 32 32" class="navic"><path d="M9.3 4.6 Q16 4.1 22.8 4.7 M22.4 4.2 Q22.9 16 22.3 27.8 M22.8 27.4 Q16 27.9 9.1 27.3 M9.6 27.8 Q9.1 16 9.7 4.1 M16.1 21.2 Q15.8 15.6 16.2 10.3 M12.9 13.4 Q14.5 11.6 16.3 10 Q18 11.7 19.5 13.6"/></svg></span>feed</button>
     <button data-p="profile" onclick="go('profile')">
-      <span class="ic"><svg viewBox="0 0 32 32" class="navic"><path d="M20.5 8.5 Q22.6 12.3 19.2 15.4 Q15.6 17.3 12.3 14.7 Q9.9 11.4 12.8 8 Q16.4 5 20 7.6 Q20.8 8.3 21.2 9.7"/><path d="M5.4 27.5 Q5.3 17.8 16 17.6 Q26.7 17.7 26.6 27.6"/></svg></span>profile</button>
+      <span class="ic"><svg viewBox="0 0 32 32" class="navic" aria-hidden="true">
+        <path d="M11.8 7.7 Q13 7.4 13.7 7.2 L14.2 3.8 Q16.2 3.3 18.1 3.9 L18.5 7.1 Q20.7 7.6 22.1 9 L25.2 7.8 Q26.7 9.1 27.5 11.5 L24.9 13.6 Q25.2 15.7 25 17.9 L27.9 20.1 Q27.1 22 25.6 23.6 L22.4 22.5 Q20.6 23.8 18.6 24.6 L18.1 28 Q16 28.6 13.7 28.1"/>
+        <path d="M14 28.5 L13.3 24.8 Q11 24.1 9.4 22.4 L6.1 23.5 Q4.7 22 4.2 20 L7 17.7 Q6.5 15.7 7.1 13.6 L4.3 11.4 Q5.2 9.1 6.7 7.8 L9.9 9.1 Q11.3 7.9 13 7.4"/>
+        <path d="M20.5 15.5 Q20.9 18.5 18.2 20 Q15.7 21.4 13.1 19.6 Q10.7 17.9 11.8 14.5 Q12.9 11.7 15.9 11.6 Q19.4 11.5 20.6 16.4"/>
+      </svg></span>Settings</button>
   </div>
 </div>
 <div id="img-picker" class="img-picker-overlay hidden" onclick="if(event.target===this)closeImgPicker()">
@@ -998,6 +980,7 @@
 <script src="app/02-opslag.js"></script>
 <script src="app/03-navigatie-home.js"></script>
 <script src="app/04-brew-formulier.js"></script>
+<script src="app/04-brew-ai.js"></script>
 <script src="app/04-gietcoach.js"></script>
 <script src="app/04-aeropress.js"></script>
 <script src="app/04-surprise.js"></script>
@@ -1017,7 +1000,6 @@
 <script src="app/11-instellingen.js"></script>
 <script src="app/12-hulp-en-start.js"></script>
 <script src="brew-workspace.js"></script>
-<script src="brew-voice.js"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

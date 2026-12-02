@@ -24,7 +24,7 @@ function wheelHoortBij(fam,tag){
 let wheelOpen=null;   // welke familie staat open in het grote wiel
 /* Één ring tekenen. namen = de segmenten, aan = welke gekleurd zijn,
    klik = de functienaam die een segment aanroept.                          */
-function wheelRing(namen,aan,klik,binnen){
+function wheelRing(namen,aan,klik,binnen,bedienbaar=false){
   const cx=100,cy=100,r1=binnen?46:40,r2=94,N=namen.length;
   const breedte=r2-r1-6;         // ruimte voor tekst binnen de ring
   let out='';
@@ -33,7 +33,9 @@ function wheelRing(namen,aan,klik,binnen){
     const P=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
     const[x0,y0]=P(r2,a0),[x1,y1]=P(r2,a1),[x2,y2]=P(r1,a1),[x3,y3]=P(r1,a0);
     const kl=klik?` onclick="${klik}('${n.replace(/'/g,"\\'")}')"`:'';
-    out+=`<path data-n="${esc(n)}" class="${aan(n)?'sel':''}"${kl} d="M${x0} ${y0} A${r2} ${r2} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r1} ${r1} 0 0 0 ${x3} ${y3} Z"/>`;
+    const active=aan(n);
+    const control=bedienbaar?` role="button" tabindex="0" aria-label="${esc(n)}"${binnen?` aria-pressed="${active}"`:''}`:'';
+    out+=`<path data-n="${esc(n)}" class="${active?'sel':''}"${kl}${control} d="M${x0} ${y0} A${r2} ${r2} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r1} ${r1} 0 0 0 ${x3} ${y3} Z"/>`;
     // "brown sugar" op twee regels, en een lang woord krimpt tot het past --
     // anders steekt "blackcurrant" dwars door zijn eigen taartpunt heen
     const woorden=n.split(' ');
@@ -283,6 +285,30 @@ function gearLabel(g){
     return g.name+' (grind range '+g.grindMin+'–'+g.grindMax+')';
   return g.name;
 }
+function saveGrinderScale(id,field,value){
+  const grinder=state.gear.find(item=>item.id===id&&item.kind==='grinder');
+  if(!grinder)return;
+  if(field==='direction')grinder.grindDirection=['coarser','finer'].includes(value)?value:null;
+  else if(field==='step')grinder.grindStep=Number(value)>0?Number(value):null;
+  save();
+}
+function grinderScaleHTML(grinder){
+  const id=jsArg(grinder.id),direction=grinder.grindDirection;
+  const name=esc(grinder.name);
+  return `<details class="grinder-scale"><summary>grind scale</summary>
+    <label>Higher numbers
+      <select aria-label="${name}: higher numbers" onchange="saveGrinderScale(${id},'direction',this.value)">
+        <option value="">Unknown</option>
+        <option value="coarser" ${direction==='coarser'?'selected':''}>Grind coarser</option>
+        <option value="finer" ${direction==='finer'?'selected':''}>Grind finer</option>
+      </select>
+    </label>
+    <label>One step
+      <input aria-label="${name}: one step" type="number" min="0.001" step="any" inputmode="decimal"
+        value="${esc(grinder.grindStep||'')}" placeholder="e.g. 1 click" onchange="saveGrinderScale(${id},'step',this.value)">
+    </label>
+  </details>`;
+}
 function renderGear(){
   renderGearCatPick();
   if(typeof renderTareGear==='function')renderTareGear();   // tarra-gewichten voor de shot clock
@@ -300,6 +326,7 @@ function renderGear(){
         return '<span class="gear-chip">'+esc(gearLabel(it))+
           (kindLbl?'<span class="gc-kind">'+esc(kindLbl)+'</span>':'')+
           (bij.length?'<span class="gc-bij">'+esc(bij.join(', '))+'</span>':'')+
+          (it.kind==='grinder'?grinderScaleHTML(it):'')+
           '<button onclick="delGear(\''+it.id+'\')" aria-label="delete">×</button></span>';
       }).join('')+'</div>';
   });
@@ -490,6 +517,7 @@ function renderStem(){
   if(sel)sel.value=st.stem||'';
   if(lb){
     el.textContent=st.lbUit==='limit'?'today’s Lets Brew voice lines are used up — phone voice until midnight.'
+      :st.lbUit==='provider_security_block'?'ElevenLabs blocked speech generation for unusual activity. Contact ElevenLabs support. The coaches use the phone voice.'
       :st.lbUit==='not_set_up'?'the Lets Brew voice is not set up yet — the coaches use the phone voice.'
       :st.lbUit==='400'?'pick a voice from the list first — until then: phone voice.'
       :st.lbUit?'the Lets Brew voice is not available right now — phone voice.'
@@ -498,6 +526,7 @@ function renderStem(){
     return;
   }
   el.textContent=st.actief?('ElevenLabs voice on: '+(st.naam||'your chosen voice')+'.')
+    :st.spraakGeblokkeerd?'ElevenLabs blocked speech generation for unusual activity. Contact ElevenLabs support. The coaches use the phone voice.'
     :st.afgewezen?'ElevenLabs refused this key — the coaches use the phone voice.'
     :!st.sleutel?(st.stem?'voice '+(st.naam||'chosen')+' is remembered; paste your key in this tab to use it. until then: phone voice.':'no key — the coaches use the phone voice.')
     :'key in this tab — load your voices and pick one. until then: phone voice.';
@@ -525,6 +554,9 @@ async function stemLaad(){
     lijst.forEach(v=>{const o=document.createElement('option');o.value=v.voice_id;o.textContent=v.name+(v.category?' · '+v.category:'');o.dataset.naam=v.name;sel.appendChild(o);});
     renderStem();
     if(lijst.length)toast('✓ '+lijst.length+' voices — pick one');
+    else if(!lb||!BrewStem.stand().standaard)el.textContent=lb
+      ?'ElevenLabs returned no voices for Lets Brew. Ask the app owner to check its ElevenLabs workspace.'
+      :'ElevenLabs returned no voices. Check the workspace linked to your key.';
   }catch(e){el.textContent=(e&&e.message)||'could not load your voices';}
 }
 function stemKies(){
@@ -532,7 +564,7 @@ function stemKies(){
   BrewStem.kiesStemId(sel.value,o&&o.dataset.naam||'');
   renderStem();
 }
-function stemTest(){BrewStem.zeg('Over drie tellen bloom, naar 45 gram.');}
+async function stemTest(){await BrewStem.zeg('Over drie tellen bloom, naar 45 gram.');renderStem();}
 
 /* ---------------- AI-budget: wat de AI deze maand kostte -------------------
    Anthropic geeft met een gewone sleutel nergens terug hoeveel tegoed er nog op
@@ -811,7 +843,7 @@ function renderAiBudget(){
   h+='<div class="set-d" style="margin-top:8px">Resets on the 1st. Counted on this device only, '+
      'from the token counts '+esc(naamA)+' sends back with each answer, priced at the rate above — '+
      'your real credit at '+esc(naamA)+' can’t be read with an ordinary key. '+
-     'The live voice coach and the ElevenLabs voice are billed separately and are not in this count.</div>';
+     'ElevenLabs voice use is billed separately.</div>';
   el.innerHTML=h;
 }
 
@@ -864,8 +896,8 @@ function lbBrew(x){
     beanName:x.beans||null,title:x.title||null,drink:x.drink||null,
     dose:x.dose==null?null:x.dose,yield:x.yield==null?null:x.yield,
     ratio:x.ratio==null?null:x.ratio,time:x.time||null,timeSec:parseTimeSec(x.time),
-    grind:x.grind||null,temp:x.temp==null?null:x.temp,
-    score:x.score==null?null:x.score,tags:asArr(x.tags).slice(),notes:x.notes||null,
+    grind:x.grindMeasured===false?null:x.grind||null,grindTarget:x.grindTarget||x.target?.grind||null,grinder:x.grinder||null,temp:x.temp==null?null:x.temp,
+    score:x.score==null?null:x.score,tags:asArr(x.tags).slice(),notes:x.notes||null,brewGoal:x.brewGoal||null,
     kind:x.kind||(x.dialIn?'dial-in':'brew'),recipeId:x.recipeId||null,recipeSnapshot:x.recipeSnapshot?lbKopie(x.recipeSnapshot):null,beanSnapshot:x.beanSnapshot?lbKopie(x.beanSnapshot):null,isDialIn:isDialInBrew(x),target:x.target?lbKopie(x.target):null,shot:x.shot?lbKopie(x.shot):null};
 }
 function lbRecipe(r){
@@ -895,7 +927,7 @@ function lbGraph(){
     recipes:(state.recipes||[]).concat(ALLE_RECEPTEN()).map(lbRecipe),
     dialLog:lbDialLog(),
     gear:(state.gear||[]).map(g=>({id:g.id,name:g.name||'',category:g.category||null,kind:g.kind||null,
-      grindMin:g.grindMin==null?null:g.grindMin,grindMax:g.grindMax==null?null:g.grindMax}))
+      grindMin:g.grindMin==null?null:g.grindMin,grindMax:g.grindMax==null?null:g.grindMax,grindDirection:g.grindDirection||null,grindStep:g.grindStep||null}))
   };
 }
 /* De leeskant voor andere software op dit toestel. Alleen lezen, en alles komt er

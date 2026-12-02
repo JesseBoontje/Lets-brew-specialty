@@ -1,3 +1,4 @@
+import {authMethodRoute} from './auth-methods.mjs';
 /* Account, passkeys en sync voor Lets Brew (stap 1).
    Eigen kleine WebAuthn-verificatie met WebCrypto: geen bibliotheek nodig, alleen
    ES256 (-7) en RS256 (-257), attestation "none" (de attestatie wordt niet gelezen),
@@ -309,6 +310,10 @@ async function wisAccount(env,user){
 export async function accountRoute(request,env={}){
  const url=new URL(request.url),path=url.pathname,m=request.method;
  if(!env.DB)return json({error:'Accounts are not available here.'},503);
+ if(path==='/api/auth/methods'||path.startsWith('/api/auth/methods/')){
+  try{return await authMethodRoute(request,env,{json,leesBody,b64u,cookie,gebruiker,ik,nieuweSessie,sessieCookie});}
+  catch{return json({error:'Sign-in is temporarily unavailable.'},503);}
+ }
  const auth=path.startsWith('/api/auth/');
  const routes={'/api/auth/register/options':'POST','/api/auth/register/verify':'POST','/api/auth/login/options':'POST','/api/auth/login/verify':'POST','/api/auth/logout':'POST','/api/auth/me':'GET','/api/sync':'POST','/api/account':'DELETE'};
  if(!routes[path])return json({error:'Not found.'},404);

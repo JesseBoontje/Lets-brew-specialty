@@ -79,18 +79,18 @@ function droogVenster(stappen,sw){
   const v=l.t+(sw?45:60);
   return [v,v];
 }
-function bouw(){
-  const r=recipeById(pc.rid)||{};
+function bouw(steps=pc.steps){
+  const r=pourRecipe()||{};
   const sw=isSwitch(pc.mid);
   const dose=parseFloat(document.getElementById('f-dose').value)||r.dose||15;
   const temp=document.getElementById('f-temp').value||r.temp||'';
   const maling=(document.getElementById('f-grind').value||r.maling||'').trim();
-  water=pc.steps.length?(pc.steps[pc.steps.length-1].water||0):0;
+  water=steps.at(-1)?.water||0;
   R={naam:r.naam||'pour coach',zetter:sw?'switch':'v60',dose,temp,maling,
-     kV:sw?0.6:0.2,droog:droogVenster(pc.steps,sw)};
+     kV:sw?0.6:0.2,droog:droogVenster(steps,sw)};
   let vorige=0, klepVorige=null;
-  S=pc.steps.map((x,i,a)=>{
-    const g=x.g?Math.round(+x.g):0;
+  S=steps.map((x,i,a)=>{
+    const g=Number(x.g)||0;
     const st={t:+x.t||0,k:x.k||'giet',d:x.d||'',klep:x.klep||'',g,van:vorige};
     if(g){
       const gat=(a[i+1]?(+a[i+1].t||0):Infinity)-st.t;
@@ -622,7 +622,7 @@ function maak(){
 }
 function openen(){
   if(!pc.steps.length)pourBuild();
-  if(!pc.steps.length){toast('no schedule yet — write a recipe first');return;}
+  if(!pourCheckSchedule(true))return;
   maak(); cache={};
   try{stem=localStorage.getItem('scc_gc_stem')==='1';}catch(e){}   // gedeeld met de andere coaches
   bouw();
@@ -639,13 +639,21 @@ function dichtKnop(){
   sluit();
 }
 function sluit(){
+  if(open&&pc.total!=null){
+    const art=document.getElementById('pc-art');
+    copyCoachDrawing($('tek'),art);art.dataset.k='coach-done';
+  }
   open=false; wakeUit();
   BrewStem.stil();
   const el=document.getElementById('gietcoach'); if(el)el.hidden=true;
   document.body.classList.remove('gc-open');
   if(raf){cancelAnimationFrame(raf);raf=0;}
 }
-return {openen,sluit,isOpen:()=>open,snelheid:n=>{speed=n>1?n:1;},
+function poster(target){
+  if(!open){maak();bouw(pc.steps.length?pc.steps:[{t:0,k:'wacht',water:0}]);teken(0);}
+  copyCoachDrawing($('tek'),target);
+}
+return {openen,sluit,poster,isOpen:()=>open,snelheid:n=>{speed=n>1?n:1;},
         stand:()=>({fase,t,eindT,cur:cur(),starts:starts.slice(),S:S.map(x=>({t:x.t,g:x.g,k:x.k,dur:x.dur,wissel:x.wissel})),water,droog:R&&R.droog,serverG:sim.S})};
 })();
 function gcOpen(){gc.openen();}
