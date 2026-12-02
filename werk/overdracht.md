@@ -576,3 +576,9 @@ Akkoord Jesse op opzet docs/opzet-instellingen.html (https://claude.ai/artifact/
   Alleen site-worker.mjs: Lets Brew voice via OpenAI gpt-4o-mini-tts stem ash; eigen
   ElevenLabs-sleutel blijft ElevenLabs. Test in tests/stem-server.test.mjs (59 servertests groen).
 - Niet live getest met inloggen (geen account in deze sessie): Jesse test de coach.
+
+## 2-12 avond: Learn-koppeling naar Let's Brew Cast (branch, NIET live)
+- Kaart "Let's Brew Cast" onder kopje listen in Learn, opent letsbrewcast.djez.app. CACHE scc-v129.
+- 59 node-tests en 79 Playwright (chromium) groen. Preview: claude-relaxed-dijkstra-2fy1zj-lets-brew-specialty.jesseboontje-1aa.workers.dev
+- Rode check van account 237620b0 is de oude build, niet de echte (1aaa91af).
+- Jesse wil verder niets meer aan Let's Brew Specialty vanuit de Cast-chat.
